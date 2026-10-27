@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.0.0
+
+- Show megapixels, aspect ratio, creation time, and uncompressed size.
+- Show orientation, JPEG encoding, chroma subsampling, and the color profile name.
+- Show animation details for GIF, APNG, and animated WebP.
+- Show color primaries, transfer function, and HDR light levels for AVIF and HEIC.
+- Place EXIF data beside the other details when the panel is wide enough.
+- Show an SVG preview beside the image details.
+- Omit the EXIF section and bit depth when an image has none.
+- Show image information in a panel when an image is focused.
+- Include EXIF data, dimensions, read and wrote times, file size, and bit depth.
+- Include the gzipped size of SVG files.

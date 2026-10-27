@@ -1,0 +1,7 @@
+out
+server
+node_modules
+
+.DS_Store
+*.vsix
+*.zip

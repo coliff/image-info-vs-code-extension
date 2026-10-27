@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "checkJs": false,
+    "module": "commonjs",
+    "moduleResolution": "bundler",
+    "target": "ES2023"
+  },
+  "exclude": ["node_modules", "out"]
+}
