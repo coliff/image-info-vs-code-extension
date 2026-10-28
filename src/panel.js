@@ -12,9 +12,6 @@ function renderImageInfo(info, location, options = {}) {
     ["Megapixels", formatMegapixels(info)],
     ["Aspect ratio", formatAspectRatio(info)],
     ["Orientation", info.orientation],
-    ["Created", formatTimestamp(info.created)],
-    ["Read", formatTimestamp(info.lastRead) ?? "Not available"],
-    ["Wrote", formatTimestamp(info.lastWrote) ?? "Not available"],
     ["File size", formatBytes(info.fileSize)],
     ["Uncompressed size", formatUncompressed(info)],
     [
@@ -36,6 +33,9 @@ function renderImageInfo(info, location, options = {}) {
       "Images",
       info.imageCount > 1 ? `${info.imageCount} (showing the largest)` : null,
     ],
+    ["Created", formatTimestamp(info.created)],
+    ["Read", formatTimestamp(info.lastRead) ?? "Not available"],
+    ["Modified", formatTimestamp(info.lastWrote) ?? "Not available"],
   ];
   const exifLabels = Object.keys(info.exif).sort((left, right) =>
     left.localeCompare(right, "en"),

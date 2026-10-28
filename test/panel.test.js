@@ -130,6 +130,12 @@ describe("panel", () => {
     assert.match(html, /12 frames, 2\.5 s, forever/u);
   });
 
+  it("lists file dates last, with Modified for the write time", () => {
+    const html = renderImageInfo(sample({ created: new Date("2019-05-01") }));
+    assert.match(html, /Bit depth[\s\S]*Created[\s\S]*Read[\s\S]*Modified/u);
+    assert.doesNotMatch(html, /Wrote/u);
+  });
+
   it("shows an SVG preview beside the details and omits bit depth", () => {
     const html = renderImageInfo(
       sample({
