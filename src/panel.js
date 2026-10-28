@@ -16,7 +16,10 @@ function renderImageInfo(info, location, options = {}) {
     ["Read", formatTimestamp(info.lastRead) ?? "Not available"],
     ["Wrote", formatTimestamp(info.lastWrote) ?? "Not available"],
     ["File size", formatBytes(info.fileSize)],
-    ["Uncompressed size", formatUncompressed(info)],
+    [
+      "Uncompressed size",
+      options.showUncompressedSize ? formatUncompressed(info) : null,
+    ],
     [
       "Gzipped size",
       info.gzippedSize === null || info.gzippedSize === undefined
@@ -186,12 +189,7 @@ function greatestCommonDivisor(left, right) {
 }
 
 function formatUncompressed(info) {
-  // BMP pixel data is almost always stored raw, so this repeats the file size.
-  if (
-    info.format === "bmp" ||
-    !info.dimensions ||
-    typeof info.bitsPerPixel !== "number"
-  ) {
+  if (!info.dimensions || typeof info.bitsPerPixel !== "number") {
     return null;
   }
   const bits =

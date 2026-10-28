@@ -55,6 +55,9 @@ class ImageInfoController {
         if (event.affectsConfiguration("imageInfo.autoShow")) {
           this.queueEditorsChanged();
         }
+        if (event.affectsConfiguration("imageInfo.showUncompressedSize")) {
+          void this.refresh();
+        }
       }),
       vscode.commands.registerCommand("imageInfo.show", () => this.show()),
     );
@@ -147,7 +150,12 @@ class ImageInfoController {
       if (request !== this.request) {
         return;
       }
-      this.provider.setHtml(renderImageInfo(info, location, { previewSrc }));
+      this.provider.setHtml(
+        renderImageInfo(info, location, {
+          previewSrc,
+          showUncompressedSize: showUncompressedSize(),
+        }),
+      );
     } catch (error) {
       if (request !== this.request) {
         return;
@@ -186,6 +194,14 @@ class ImageInfoController {
 function autoShow() {
   return (
     vscode.workspace.getConfiguration("imageInfo").get("autoShow") !== false
+  );
+}
+
+function showUncompressedSize() {
+  return (
+    vscode.workspace
+      .getConfiguration("imageInfo")
+      .get("showUncompressedSize") === true
   );
 }
 

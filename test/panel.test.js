@@ -118,8 +118,6 @@ describe("panel", () => {
     assert.match(html, /6 MP/u);
     assert.match(html, /3:2/u);
     assert.match(html, /Rotated 90°/u);
-    assert.match(html, /Uncompressed size/u);
-    assert.match(html, /17 MB/u);
     assert.match(html, /Progressive/u);
     assert.match(html, /4:2:0/u);
     assert.match(html, /Display P3/u);
@@ -130,11 +128,13 @@ describe("panel", () => {
     assert.match(html, /12 frames, 2\.5 s, forever/u);
   });
 
-  it("omits the uncompressed size for BMP images", () => {
-    const html = renderImageInfo(
-      sample({ fileName: "photo.bmp", format: "bmp" }),
-    );
-    assert.doesNotMatch(html, /Uncompressed size/u);
+  it("hides the uncompressed size unless the setting is on", () => {
+    assert.doesNotMatch(renderImageInfo(sample()), /Uncompressed size/u);
+    const html = renderImageInfo(sample(), undefined, {
+      showUncompressedSize: true,
+    });
+    assert.match(html, /Uncompressed size/u);
+    assert.match(html, /18 bytes/u);
   });
 
   it("shows an SVG preview beside the details and omits bit depth", () => {
