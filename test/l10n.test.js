@@ -23,17 +23,29 @@ describe("l10n", () => {
     );
   });
 
-  it("keeps the placeholders of every Japanese string", () => {
-    const bundle = readJson("l10n/bundle.l10n.ja.json");
-    for (const [message, translated] of Object.entries(bundle)) {
-      const placeholders = (text) => (text.match(/\{\d+\}/gu) ?? []).sort();
-      assert.deepEqual(placeholders(translated), placeholders(message));
-    }
-  });
+  for (const locale of ["de", "es", "fr", "it", "ja"]) {
+    it(`keeps the placeholders of every ${locale} string`, () => {
+      const bundle = readJson(`l10n/bundle.l10n.${locale}.json`);
+      for (const [message, translated] of Object.entries(bundle)) {
+        const placeholders = (text) => (text.match(/\{\d+\}/gu) ?? []).sort();
+        assert.deepEqual(placeholders(translated), placeholders(message));
+      }
+    });
 
-  it("translates every package.nls key into Japanese", () => {
-    const english = Object.keys(readJson("package.nls.json")).sort();
-    const japanese = Object.keys(readJson("package.nls.ja.json")).sort();
-    assert.deepEqual(japanese, english);
-  });
+    it(`translates every package.nls key into ${locale}`, () => {
+      const english = Object.keys(readJson("package.nls.json")).sort();
+      const translated = Object.keys(
+        readJson(`package.nls.${locale}.json`),
+      ).sort();
+      assert.deepEqual(translated, english);
+    });
+
+    it(`translates the same strings into ${locale} as Japanese`, () => {
+      const japanese = Object.keys(readJson("l10n/bundle.l10n.ja.json")).sort();
+      const translated = Object.keys(
+        readJson(`l10n/bundle.l10n.${locale}.json`),
+      ).sort();
+      assert.deepEqual(translated, japanese);
+    });
+  }
 });

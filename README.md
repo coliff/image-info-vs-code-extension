@@ -26,8 +26,8 @@ data sits beside the other details when the panel is wide enough.
 
 ## Languages
 
-The panel, command, and settings are available in English and Japanese, and
-follow the VS Code display language.
+The panel, command, and settings are available in English, French, German,
+Italian, Japanese, and Spanish, and follow the VS Code display language.
 
 ## Usage
 

@@ -1,0 +1,6 @@
+{
+  "command.show.title": "Mostrar información de la imagen",
+  "configuration.autoShow.description": "Abrir automáticamente el panel Image Info cuando una imagen tiene el foco.",
+  "configuration.showUncompressedSize.description": "Mostrar el tamaño sin comprimir, es decir, la memoria que ocupan los píxeles decodificados.",
+  "description": "Extensión de VS Code para obtener información sobre imágenes."
+}

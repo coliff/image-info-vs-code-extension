@@ -2,6 +2,8 @@
 
 ## 1.0.2
 
+- Add French, German, Italian, and Spanish translations of the panel, command,
+  and settings.
 - Hide megapixels for SVG files.
 
 ## 1.0.1
