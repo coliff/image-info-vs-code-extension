@@ -18,6 +18,9 @@
   "license": "MIT",
   "author": "C.Oliff",
   "publisher": "coliff",
+  "sponsor": {
+    "url": "https://github.com/sponsors/coliff"
+  },
   "main": "./out/extension.js",
   "scripts": {
     "compile": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node22 --sourcemap --loader:.css=text",
