@@ -3,6 +3,7 @@
 ## 1.0.0
 
 - Add a Japanese translation of the panel, command, and settings.
+- List the created, read, and modified times at the bottom of the details table.
 - Hide the uncompressed size unless `imageInfo.showUncompressedSize` is on.
 - Give the detail tables a subtle tinted background and drop shadow.
 - Show megapixels, aspect ratio, creation time, and uncompressed size.
@@ -13,5 +14,5 @@
 - Show an SVG preview beside the image details.
 - Omit the EXIF section and bit depth when an image has none.
 - Show image information in a panel when an image is focused.
-- Include EXIF data, dimensions, read and wrote times, file size, and bit depth.
+- Include EXIF data, dimensions, read and modified times, file size, and bit depth.
 - Include the gzipped size of SVG files.

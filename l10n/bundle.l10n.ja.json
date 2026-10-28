@@ -41,6 +41,7 @@
   "Linear": "リニア",
   "Lossless": "ロスレス",
   "Megapixels": "メガピクセル",
+  "Modified": "最終更新日時",
   "Not available": "取得できません",
   "once": "1 回",
   "Only the first 64 MB of this file was read, so some metadata may be missing.": "このファイルは先頭の 64 MB のみ読み込んだため、一部のメタデータが欠けている可能性があります。",
@@ -56,6 +57,5 @@
   "The file could not be read.": "ファイルを読み取れませんでした。",
   "The image could not be read.": "画像を読み取れませんでした。",
   "Transfer": "伝達特性",
-  "Uncompressed size": "非圧縮サイズ",
-  "Wrote": "最終更新日時"
+  "Uncompressed size": "非圧縮サイズ"
 }
