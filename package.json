@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "package": "npm run vscode:prepublish && vsce package",
-    "prettier": "prettier --write \"**/*.{css,js,json,md,yml}\"",
+    "prettier": "prettier --write \"**/*.{css,js,json,md,mjs,yml}\"",
     "spellcheck": "npx cspell \"**/*.{html,js,json,md,yml}\"",
     "test": "npm run compile && node --check out/extension.js && node --require ./test/css-register.js --test \"test/**/*.test.js\"",
     "vscode:prepublish": "npm run compile -- --minify",
