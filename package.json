@@ -3,7 +3,7 @@
   "displayName": "Image Info",
   "version": "1.0.0",
   "private": true,
-  "description": "VS Code extension to get information about images.",
+  "description": "%description%",
   "categories": [
     "Other"
   ],
@@ -37,7 +37,7 @@
     "commands": [
       {
         "command": "imageInfo.show",
-        "title": "Show Image Info",
+        "title": "%command.show.title%",
         "category": "Image Info",
         "icon": "$(info)"
       }
@@ -48,12 +48,12 @@
         "imageInfo.autoShow": {
           "type": "boolean",
           "default": true,
-          "description": "Open the Image Info panel automatically when an image is focused."
+          "description": "%configuration.autoShow.description%"
         },
         "imageInfo.showUncompressedSize": {
           "type": "boolean",
           "default": false,
-          "description": "Show the uncompressed size, the memory the decoded pixels take."
+          "description": "%configuration.showUncompressedSize.description%"
         }
       }
     },
@@ -110,6 +110,7 @@
     "node": "22.23.2"
   },
   "icon": "media/icon.png",
+  "l10n": "./l10n",
   "extensionKind": [
     "workspace"
   ],

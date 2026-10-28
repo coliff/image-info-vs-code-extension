@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- Add a Japanese translation of the panel, command, and settings.
 - Hide the uncompressed size unless `imageInfo.showUncompressedSize` is on.
 - Give the detail tables a subtle tinted background and drop shadow.
 - Show megapixels, aspect ratio, creation time, and uncompressed size.

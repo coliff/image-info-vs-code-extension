@@ -24,6 +24,11 @@ Bit depth is omitted when the format does not store one. SVG files also
 include the gzipped size and a preview beside the details. EXIF data sits
 beside the other details when the panel is wide enough.
 
+## Languages
+
+The panel, command, and settings are available in English and Japanese, and
+follow the VS Code display language.
+
 ## Usage
 
 The Image Info panel opens when an image is focused. Run **Image Info: Show

@@ -1,6 +1,7 @@
 "use strict";
 
 const CSS = require("./panel.css");
+const { language, localize } = require("./l10n");
 
 function renderMessage(message) {
   return renderDocument(`<p class="empty">${escapeHtml(message)}</p>`);
@@ -8,36 +9,47 @@ function renderMessage(message) {
 
 function renderImageInfo(info, location, options = {}) {
   const rows = [
-    ["Dimensions", formatDimensions(info) ?? "Not available"],
-    ["Megapixels", formatMegapixels(info)],
-    ["Aspect ratio", formatAspectRatio(info)],
-    ["Orientation", info.orientation],
-    ["Created", formatTimestamp(info.created)],
-    ["Read", formatTimestamp(info.lastRead) ?? "Not available"],
-    ["Wrote", formatTimestamp(info.lastWrote) ?? "Not available"],
-    ["File size", formatBytes(info.fileSize)],
     [
-      "Uncompressed size",
+      localize("Dimensions"),
+      formatDimensions(info) ?? localize("Not available"),
+    ],
+    [localize("Megapixels"), formatMegapixels(info)],
+    [localize("Aspect ratio"), formatAspectRatio(info)],
+    [localize("Orientation"), translate(info.orientation)],
+    [localize("Created"), formatTimestamp(info.created)],
+    [
+      localize("Read"),
+      formatTimestamp(info.lastRead) ?? localize("Not available"),
+    ],
+    [
+      localize("Wrote"),
+      formatTimestamp(info.lastWrote) ?? localize("Not available"),
+    ],
+    [localize("File size"), formatBytes(info.fileSize)],
+    [
+      localize("Uncompressed size"),
       options.showUncompressedSize ? formatUncompressed(info) : null,
     ],
     [
-      "Gzipped size",
+      localize("Gzipped size"),
       info.gzippedSize === null || info.gzippedSize === undefined
         ? null
         : formatBytes(info.gzippedSize),
     ],
-    ["Bit depth", formatBitDepth(info)],
-    ["Encoding", info.encoding],
-    ["Chroma subsampling", info.chroma],
-    ["Color profile", info.colorProfile],
-    ["Color primaries", info.colorPrimaries],
-    ["Transfer", info.transfer],
+    [localize("Bit depth"), formatBitDepth(info)],
+    [localize("Encoding"), translate(info.encoding)],
+    [localize("Chroma subsampling"), info.chroma],
+    [localize("Color profile"), info.colorProfile],
+    [localize("Color primaries"), info.colorPrimaries],
+    [localize("Transfer"), translate(info.transfer)],
     ["MaxCLL", formatNits(info.maxCll)],
     ["MaxFALL", formatNits(info.maxFall)],
-    ["Animation", formatAnimation(info.animation)],
+    [localize("Animation"), formatAnimation(info.animation)],
     [
-      "Images",
-      info.imageCount > 1 ? `${info.imageCount} (showing the largest)` : null,
+      localize("Images"),
+      info.imageCount > 1
+        ? localize("{0} (showing the largest)", info.imageCount)
+        : null,
     ],
   ];
   const exifLabels = Object.keys(info.exif).sort((left, right) =>
@@ -48,14 +60,18 @@ function renderImageInfo(info, location, options = {}) {
         .map((label) => row(label, info.exif[label]))
         .join("")}</table></section>`
     : "";
-  const detailsHeading = exif ? "<h2>Details</h2>" : "";
+  const detailsHeading = exif
+    ? `<h2>${escapeHtml(localize("Details"))}</h2>`
+    : "";
   const meta = [
     formatLabel(info.format),
     location && location !== info.fileName ? location : null,
   ]
     .filter(Boolean)
     .join(" · ");
-  const note = info.note ? `<p class="note">${escapeHtml(info.note)}</p>` : "";
+  const note = info.note
+    ? `<p class="note">${escapeHtml(localize(info.note))}</p>`
+    : "";
   const preview = previewImage(info, options.previewSrc);
 
   return renderDocument(`
@@ -82,12 +98,12 @@ function previewImage(info, previewSrc) {
 
 function renderDocument(body) {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(language())}">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Image Info</title>
+<title>${escapeHtml(localize("Image Info"))}</title>
 <style>${CSS}</style>
 </head>
 <body>
@@ -108,7 +124,9 @@ function formatDimensions(info) {
     return null;
   }
   const text = `${formatNumber(info.dimensions.width)} × ${formatNumber(info.dimensions.height)}`;
-  return info.dimensionNote ? `${text} (${info.dimensionNote})` : text;
+  return info.dimensionNote
+    ? `${text} (${localize(info.dimensionNote)})`
+    : text;
 }
 
 function formatMegapixels(info) {
@@ -215,15 +233,17 @@ function formatAnimation(animation) {
   ) {
     return null;
   }
-  const parts = [`${formatNumber(animation.frames)} frames`];
+  const parts = [localize("{0} frames", formatNumber(animation.frames))];
   if (typeof animation.durationMs === "number" && animation.durationMs > 0) {
     parts.push(formatDuration(animation.durationMs));
   }
   if (animation.loops === 0) {
-    parts.push("forever");
+    parts.push(localize("forever"));
   } else if (typeof animation.loops === "number" && animation.loops > 0) {
     parts.push(
-      animation.loops === 1 ? "once" : `${formatNumber(animation.loops)} times`,
+      animation.loops === 1
+        ? localize("once")
+        : localize("{0} times", formatNumber(animation.loops)),
     );
   }
   return parts.join(", ");
@@ -249,22 +269,28 @@ function formatBitDepth(info) {
   if (info.bitDepth === null) {
     return info.bitsPerPixel === null
       ? null
-      : `${formatNumber(info.bitsPerPixel)} bits per pixel`;
+      : localize("{0} bits per pixel", formatNumber(info.bitsPerPixel));
   }
-  const depth = `${formatNumber(info.bitDepth)}-bit`;
+  const depth = formatNumber(info.bitDepth);
   if (info.colorType === "Indexed") {
-    return `${depth} indexed`;
+    return localize("{0}-bit indexed", depth);
   }
-  let text = info.colorType ? `${depth} ${info.colorType}` : depth;
+  let text = info.colorType
+    ? localize("{0}-bit {1}", depth, translate(info.colorType))
+    : localize("{0}-bit", depth);
   if (info.bitsPerPixel !== null && info.bitsPerPixel !== info.bitDepth) {
-    text += ` (${formatNumber(info.bitsPerPixel)} bits per pixel)`;
+    text = localize(
+      "{0} ({1} bits per pixel)",
+      text,
+      formatNumber(info.bitsPerPixel),
+    );
   }
   return text;
 }
 
 function formatBytes(bytes) {
   if (bytes < 1024) {
-    return `${bytes.toLocaleString("en-US")} bytes`;
+    return localize("{0} bytes", bytes.toLocaleString("en-US"));
   }
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
@@ -275,7 +301,11 @@ function formatBytes(bytes) {
   }
   const rounded = value >= 10 ? value.toFixed(0) : value.toFixed(1);
   const shown = rounded.endsWith(".0") ? rounded.slice(0, -2) : rounded;
-  return `${shown} ${units[unitIndex]} (${bytes.toLocaleString("en-US")} bytes)`;
+  return localize(
+    "{0} ({1} bytes)",
+    `${shown} ${units[unitIndex]}`,
+    bytes.toLocaleString("en-US"),
+  );
 }
 
 function formatTimestamp(date) {
@@ -286,7 +316,7 @@ function formatTimestamp(date) {
   ) {
     return null;
   }
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(dateLocale(), {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
@@ -294,6 +324,22 @@ function formatTimestamp(date) {
     second: "2-digit",
     year: "numeric",
   }).format(date);
+}
+
+function dateLocale() {
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf(language()).length
+      ? language()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Values such as the JPEG encoding or orientation come from a fixed set of
+// English names, so they are looked up in the bundle like any other string.
+function translate(value) {
+  return value ? localize(value) : value;
 }
 
 function formatNumber(value) {
