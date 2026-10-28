@@ -31,13 +31,3 @@ Image Info** from the Command Palette to open it again.
 
 Set `imageInfo.autoShow` to `false` to stop the panel from opening on its own.
 
-## Development
-
-Install dependencies, then run the tests:
-
-```bash
-npm install
-npm test
-```
-
-Press F5 to open a development window with the extension loaded.
