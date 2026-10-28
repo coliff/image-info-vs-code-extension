@@ -1,20 +1,12 @@
 {
   "name": "image-info-vs-code-extension",
   "displayName": "Image Info",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "%description%",
   "categories": [
     "Other"
   ],
-  "homepage": "https://marketplace.visualstudio.com/items?itemName=coliff.image-info-vs-code-extension",
-  "bugs": {
-    "url": "https://github.com/coliff/image-info-vs-code-extension/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/coliff/image-info-vs-code-extension.git"
-  },
   "license": "MIT",
   "author": "C.Oliff",
   "publisher": "coliff",
