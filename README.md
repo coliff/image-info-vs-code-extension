@@ -7,7 +7,7 @@ Opening an image shows a panel with:
 - Dimensions, megapixels, and aspect ratio
 - Orientation
 - Created, read, and wrote times
-- File size and uncompressed size
+- File size, and optionally the uncompressed size
 - Gzipped size for SVG files
 - Bit depth
 - JPEG encoding and chroma subsampling
@@ -31,3 +31,4 @@ Image Info** from the Command Palette to open it again.
 
 Set `imageInfo.autoShow` to `false` to stop the panel from opening on its own.
 
+Set `imageInfo.showUncompressedSize` to `true` to show the uncompressed size.

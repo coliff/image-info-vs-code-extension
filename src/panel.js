@@ -13,7 +13,10 @@ function renderImageInfo(info, location, options = {}) {
     ["Aspect ratio", formatAspectRatio(info)],
     ["Orientation", info.orientation],
     ["File size", formatBytes(info.fileSize)],
-    ["Uncompressed size", formatUncompressed(info)],
+    [
+      "Uncompressed size",
+      options.showUncompressedSize ? formatUncompressed(info) : null,
+    ],
     [
       "Gzipped size",
       info.gzippedSize === null || info.gzippedSize === undefined
