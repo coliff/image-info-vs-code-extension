@@ -186,7 +186,12 @@ function greatestCommonDivisor(left, right) {
 }
 
 function formatUncompressed(info) {
-  if (!info.dimensions || typeof info.bitsPerPixel !== "number") {
+  // BMP pixel data is almost always stored raw, so this repeats the file size.
+  if (
+    info.format === "bmp" ||
+    !info.dimensions ||
+    typeof info.bitsPerPixel !== "number"
+  ) {
     return null;
   }
   const bits =

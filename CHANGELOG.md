@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- Omit the uncompressed size for BMP images, where it repeats the file size.
 - Give the detail tables a subtle tinted background and drop shadow.
 - Show megapixels, aspect ratio, creation time, and uncompressed size.
 - Show orientation, JPEG encoding, chroma subsampling, and the color profile name.

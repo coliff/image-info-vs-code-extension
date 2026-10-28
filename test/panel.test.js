@@ -130,6 +130,13 @@ describe("panel", () => {
     assert.match(html, /12 frames, 2\.5 s, forever/u);
   });
 
+  it("omits the uncompressed size for BMP images", () => {
+    const html = renderImageInfo(
+      sample({ fileName: "photo.bmp", format: "bmp" }),
+    );
+    assert.doesNotMatch(html, /Uncompressed size/u);
+  });
+
   it("shows an SVG preview beside the details and omits bit depth", () => {
     const html = renderImageInfo(
       sample({
