@@ -128,6 +128,12 @@ describe("panel", () => {
     assert.match(html, /12 frames, 2\.5 s, forever/u);
   });
 
+  it("lists file dates last, with Modified for the write time", () => {
+    const html = renderImageInfo(sample({ created: new Date("2019-05-01") }));
+    assert.match(html, /Bit depth[\s\S]*Created[\s\S]*Read[\s\S]*Modified/u);
+    assert.doesNotMatch(html, /Wrote/u);
+  });
+
   it("hides the uncompressed size unless the setting is on", () => {
     assert.doesNotMatch(renderImageInfo(sample()), /Uncompressed size/u);
     const html = renderImageInfo(sample(), undefined, {
