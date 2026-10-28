@@ -16,7 +16,10 @@ function renderImageInfo(info, location, options = {}) {
     ["Read", formatTimestamp(info.lastRead) ?? "Not available"],
     ["Wrote", formatTimestamp(info.lastWrote) ?? "Not available"],
     ["File size", formatBytes(info.fileSize)],
-    ["Uncompressed size", formatUncompressed(info)],
+    [
+      "Uncompressed size",
+      options.showUncompressedSize ? formatUncompressed(info) : null,
+    ],
     [
       "Gzipped size",
       info.gzippedSize === null || info.gzippedSize === undefined
