@@ -7,7 +7,7 @@
   "categories": [
     "Other"
   ],
-  "homepage": "",
+  "homepage": "https://marketplace.visualstudio.com/items?itemName=coliff.image-info-vs-code-extension",
   "bugs": {
     "url": "https://github.com/coliff/image-info-vs-code-extension/issues"
   },
@@ -30,7 +30,7 @@
     "prettier": "prettier --write \"**/*.{css,js,json,md,yml}\"",
     "spellcheck": "npx cspell \"**/*.{html,js,json,md,yml}\"",
     "test": "npm run compile && node --check out/extension.js && node --require ./test/css-register.js --test \"test/**/*.test.js\"",
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile -- --minify",
     "watch": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node22 --sourcemap --loader:.css=text --watch"
   },
   "contributes": {
