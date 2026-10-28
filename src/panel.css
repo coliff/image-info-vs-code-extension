@@ -30,8 +30,15 @@ h2 {
 }
 
 table {
-  border-collapse: collapse;
+  background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+  border-collapse: separate;
+  border-radius: 6px;
+  border-spacing: 0;
+  box-shadow:
+    0 1px 2px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16)),
+    0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16));
   min-width: 200px;
+  padding: 6px 10px;
   width: max-content;
 }
 

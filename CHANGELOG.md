@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- Give the detail tables a subtle tinted background and drop shadow.
 - Show megapixels, aspect ratio, creation time, and uncompressed size.
 - Show orientation, JPEG encoding, chroma subsampling, and the color profile name.
 - Show animation details for GIF, APNG, and animated WebP.
