@@ -1,0 +1,6 @@
+{
+  "command.show.title": "画像情報を表示",
+  "configuration.autoShow.description": "画像にフォーカスしたときに Image Info パネルを自動的に開きます。",
+  "configuration.showUncompressedSize.description": "非圧縮サイズ (デコードされたピクセルが使用するメモリ量) を表示します。",
+  "description": "画像の情報を表示する VS Code 拡張機能です。"
+}

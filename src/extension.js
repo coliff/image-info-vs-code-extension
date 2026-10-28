@@ -5,6 +5,7 @@ const path = require("path");
 const vscode = require("vscode");
 
 const { getImageInfo, isImagePath } = require("./imageInfo");
+const { localize } = require("./l10n");
 const { renderImageInfo, renderMessage } = require("./panel");
 
 const VIEW_ID = "imageInfo.view";
@@ -124,7 +125,7 @@ class ImageInfoController {
     const { uri } = this;
     if (!uri) {
       this.provider.setHtml(
-        renderMessage("Open an image to see information about it."),
+        renderMessage(localize("Open an image to see information about it.")),
       );
       return;
     }
@@ -134,7 +135,7 @@ class ImageInfoController {
 
     this.loadingTimer = setTimeout(() => {
       if (request === this.request) {
-        this.provider.setHtml(renderMessage("Reading image info…"));
+        this.provider.setHtml(renderMessage(localize("Reading image info…")));
       }
     }, 100);
 
@@ -207,7 +208,9 @@ function showUncompressedSize() {
 
 class ImageInfoViewProvider {
   constructor(onVisible) {
-    this.html = renderMessage("Open an image to see information about it.");
+    this.html = renderMessage(
+      localize("Open an image to see information about it."),
+    );
     this.onVisible = onVisible;
     this.view = undefined;
   }
@@ -278,15 +281,15 @@ function isImageUri(uri) {
 function readErrorMessage(error) {
   const code = error && typeof error === "object" ? error.code : undefined;
   if (code === "ENOENT" || code === "ENOTDIR") {
-    return "The file could not be found.";
+    return localize("The file could not be found.");
   }
   if (code === "EACCES" || code === "EPERM") {
-    return "The file could not be read.";
+    return localize("The file could not be read.");
   }
   if (code === "ENOTFILE") {
-    return "Image info is only available for files.";
+    return localize("Image info is only available for files.");
   }
-  return "The image could not be read.";
+  return localize("The image could not be read.");
 }
 
 async function readSvgPreview(filePath) {

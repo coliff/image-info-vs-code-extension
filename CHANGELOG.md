@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- Add a Japanese translation of the panel, command, and settings.
 - List the created, read, and modified times at the bottom of the details table.
 - Hide the uncompressed size unless `imageInfo.showUncompressedSize` is on.
 - Give the detail tables a subtle tinted background and drop shadow.
