@@ -95,7 +95,7 @@ describe("panel", () => {
     assert.match(html, /<h2>Details<\/h2>/u);
     assert.match(html, /<section class="exif"><h2>EXIF<\/h2>/u);
     assert.match(html, /class="summary"[\s\S]*class="exif"/u);
-    assert.match(html, /min-width:\s*160px/u);
+    assert.match(html, /min-width:\s*140px/u);
     assert.match(html, /TestCam/u);
   });
 
@@ -143,13 +143,13 @@ describe("panel", () => {
     assert.match(html, /18 bytes/u);
   });
 
-  it("shows an SVG preview beside the details and omits bit depth", () => {
+  it("shows an SVG preview beside the details and omits bit depth and megapixels", () => {
     const html = renderImageInfo(
       sample({
         bitDepth: null,
         bitsPerPixel: null,
         colorType: null,
-        dimensions: { height: 7, width: 12 },
+        dimensions: { height: 2000, width: 3000 },
         fileName: "icon.svg",
         format: "svg",
         gzippedSize: 40,
@@ -157,8 +157,9 @@ describe("panel", () => {
       "icon.svg",
       { previewSrc: "data:image/svg+xml,icon" },
     );
-    assert.match(html, /12 × 7/u);
+    assert.match(html, /3000 × 2000/u);
     assert.match(html, /Gzipped size/u);
+    assert.doesNotMatch(html, /Megapixels/u);
     assert.doesNotMatch(html, /Bit depth/u);
     assert.doesNotMatch(html, /EXIF/u);
     assert.match(html, /class="preview"/u);

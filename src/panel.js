@@ -130,7 +130,7 @@ function formatDimensions(info) {
 }
 
 function formatMegapixels(info) {
-  if (!info.dimensions) {
+  if (info.format === "svg" || !info.dimensions) {
     return null;
   }
   const pixels = info.dimensions.width * info.dimensions.height;

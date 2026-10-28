@@ -20,9 +20,9 @@ Opening an image shows a panel with:
 
 AVIF, BMP, CUR, GIF, HEIC, HEIF, ICO, JPEG, PNG, SVG, TIFF, and WebP.
 
-Bit depth is omitted when the format does not store one. SVG files also
-include the gzipped size and a preview beside the details. EXIF data sits
-beside the other details when the panel is wide enough.
+Bit depth is omitted when the format does not store one. SVG files include
+the gzipped size and a preview beside the details, and omit megapixels. EXIF
+data sits beside the other details when the panel is wide enough.
 
 ## Languages
 

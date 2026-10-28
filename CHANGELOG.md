@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Hide megapixels for SVG files.
+
 ## 1.0.1
 
 - Add a Japanese translation of the panel, command, and settings.
