@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- Point the extension homepage at christianoliff.com.
+
+## 1.0.3
+
+- Add Open VSX Registry compatibility.
+
 ## 1.0.2
 
 - Add French, German, Italian, and Spanish translations of the panel, command,
