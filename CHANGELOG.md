@@ -2,8 +2,6 @@
 
 ## 1.0.4
 
-- Add VS Code Marketplace and Open VSX badges to the README.
-
 ## 1.0.3
 
 - Add Open VSX Registry compatibility.
