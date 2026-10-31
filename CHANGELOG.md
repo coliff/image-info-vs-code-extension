@@ -2,7 +2,7 @@
 
 ## 1.0.4
 
-- Point the extension homepage at christianoliff.com.
+- Add VS Code Marketplace and Open VSX badges to the README.
 
 ## 1.0.3
 
