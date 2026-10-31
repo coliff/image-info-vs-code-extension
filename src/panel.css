@@ -45,7 +45,7 @@ table {
 th {
   color: var(--vscode-descriptionForeground);
   font-weight: 400;
-  min-width: 140px;
+  min-width: 92px;
   padding: 1px 8px 1px 0;
   text-align: left;
   vertical-align: top;
