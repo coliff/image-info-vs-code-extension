@@ -1,11 +1,9 @@
-# Image Info VS Code Extension
+# Image Info
 
 [![VS Code Marketplace version](https://badgen.net/vs-marketplace/v/coliff.image-info-vs-code-extension?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=coliff.image-info-vs-code-extension)
 [![VS Code Marketplace installs](https://badgen.net/vs-marketplace/i/coliff.image-info-vs-code-extension)](https://marketplace.visualstudio.com/items?itemName=coliff.image-info-vs-code-extension) -
 [![Open VSX version](https://img.shields.io/open-vsx/v/coliff/image-info-vs-code-extension?label=Open%20VSX)](https://open-vsx.org/extension/coliff/image-info-vs-code-extension)
 [![Open VSX downloads](https://img.shields.io/open-vsx/dt/coliff/image-info-vs-code-extension)](https://open-vsx.org/extension/coliff/image-info-vs-code-extension)
-
-An image info extension for VS Code.
 
 Opening an image shows a panel with:
 
