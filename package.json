@@ -7,14 +7,7 @@
   "categories": [
     "Other"
   ],
-  "homepage": "https://github.com/coliff/image-info-vs-code-extension#readme",
-  "bugs": {
-    "url": "https://github.com/coliff/image-info-vs-code-extension/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/coliff/image-info-vs-code-extension.git"
-  },
+  "homepage": "https://christianoliff.com/",
   "license": "MIT",
   "author": "C.Oliff",
   "publisher": "coliff",
