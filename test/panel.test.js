@@ -19,7 +19,7 @@ function sample(overrides = {}) {
     dimensions: { height: 2, width: 3 },
     exif: {},
     fileName: "photo.jpg",
-    filePath: "C:\\photos\\photo.jpg",
+    filePath: String.raw`C:\photos\photo.jpg`,
     fileSize: 1536,
     format: "jpeg",
     gzippedSize: null,

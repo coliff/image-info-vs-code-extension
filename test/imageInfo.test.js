@@ -1,11 +1,11 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const fs = require("fs/promises");
-const os = require("os");
-const path = require("path");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 const { describe, it } = require("node:test");
-const zlib = require("zlib");
+const zlib = require("node:zlib");
 
 const { applyExifMetadata, exifRecord } = require("../src/exif");
 const { getImageInfo, isImagePath } = require("../src/imageInfo");
@@ -13,7 +13,7 @@ const { jpeg, png, svg, tiff, withTempFile } = require("./helpers");
 
 describe("getImageInfo", () => {
   it("recognizes image paths", () => {
-    assert.equal(isImagePath("C:\\photos\\cat.PNG"), true);
+    assert.equal(isImagePath(String.raw`C:\photos\cat.PNG`), true);
     assert.equal(isImagePath("/tmp/icon.svg"), true);
     assert.equal(isImagePath("/tmp/notes.txt"), false);
   });

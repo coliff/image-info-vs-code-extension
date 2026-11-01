@@ -9,6 +9,14 @@ const { language, localize } = require("../src/l10n");
 
 const root = path.join(__dirname, "..");
 
+function compareStrings(left, right) {
+  return left.localeCompare(right, "en");
+}
+
+function placeholders(text) {
+  return (text.match(/\{\d+\}/gu) ?? []).toSorted(compareStrings);
+}
+
 function readJson(name) {
   return JSON.parse(fs.readFileSync(path.join(root, name), "utf8"));
 }
@@ -27,24 +35,27 @@ describe("l10n", () => {
     it(`keeps the placeholders of every ${locale} string`, () => {
       const bundle = readJson(`l10n/bundle.l10n.${locale}.json`);
       for (const [message, translated] of Object.entries(bundle)) {
-        const placeholders = (text) => (text.match(/\{\d+\}/gu) ?? []).sort();
         assert.deepEqual(placeholders(translated), placeholders(message));
       }
     });
 
     it(`translates every package.nls key into ${locale}`, () => {
-      const english = Object.keys(readJson("package.nls.json")).sort();
+      const english = Object.keys(readJson("package.nls.json")).toSorted(
+        compareStrings,
+      );
       const translated = Object.keys(
         readJson(`package.nls.${locale}.json`),
-      ).sort();
+      ).toSorted(compareStrings);
       assert.deepEqual(translated, english);
     });
 
     it(`translates the same strings into ${locale} as Japanese`, () => {
-      const japanese = Object.keys(readJson("l10n/bundle.l10n.ja.json")).sort();
+      const japanese = Object.keys(
+        readJson("l10n/bundle.l10n.ja.json"),
+      ).toSorted(compareStrings);
       const translated = Object.keys(
         readJson(`l10n/bundle.l10n.${locale}.json`),
-      ).sort();
+      ).toSorted(compareStrings);
       assert.deepEqual(translated, japanese);
     });
   }

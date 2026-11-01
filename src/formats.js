@@ -1,6 +1,6 @@
 "use strict";
 
-const zlib = require("zlib");
+const zlib = require("node:zlib");
 
 const { iccDescription } = require("./icc");
 
@@ -148,7 +148,7 @@ function looksLikeSvg(buffer) {
   const sample = buffer
     .subarray(0, Math.min(buffer.length, 512))
     .toString("utf8")
-    .replace(/^\uFEFF/u, "")
+    .replace(/^\u{FEFF}/u, "")
     .trimStart();
   if (/^<svg[\s>]/iu.test(sample)) {
     return true;
@@ -160,10 +160,11 @@ function looksLikeSvg(buffer) {
 }
 
 function readPngInfo(buffer) {
-  if (buffer.length < 26 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
-    return null;
-  }
-  if (buffer.toString("ascii", 12, 16) !== "IHDR") {
+  if (
+    buffer.length < 26 ||
+    !buffer.subarray(0, 8).equals(PNG_SIGNATURE) ||
+    buffer.toString("ascii", 12, 16) !== "IHDR"
+  ) {
     return null;
   }
   const color = PNG_COLOR[buffer.readUInt8(25)];
@@ -340,7 +341,7 @@ function bmpDepth(bitCount) {
   if (bitCount === 32) {
     return { bitDepth: 8, bitsPerPixel: 32, colorType: "RGBA" };
   }
-  if (bitCount === 1 || bitCount === 4 || bitCount === 8) {
+  if ([1, 4, 8].includes(bitCount)) {
     return { bitDepth: bitCount, bitsPerPixel: bitCount, colorType: "Indexed" };
   }
   return { bitDepth: null, bitsPerPixel: bitCount || null, colorType: null };
@@ -598,7 +599,7 @@ function walkBoxes(buffer, start, end, visitor) {
 }
 
 function readSvgInfo(buffer) {
-  const text = buffer.toString("utf8").replace(/^\uFEFF/u, "");
+  const text = buffer.toString("utf8").replace(/^\u{FEFF}/u, "");
   const tag = text.match(/<svg\b(?<attributes>[^>]*)>/iu);
   if (!tag) {
     return null;
@@ -620,7 +621,7 @@ function readSvgInfo(buffer) {
     const parts = viewBox
       .trim()
       .split(/[\s,]+/u)
-      .map((part) => Number(part));
+      .map(Number);
     if (parts.length === 4 && parts.every((part) => Number.isFinite(part))) {
       return {
         bitDepth: null,
@@ -709,7 +710,7 @@ function readPngExtras(buffer) {
 function readPngProfile(data) {
   const separator = data.indexOf(0);
   if (
-    separator < 0 ||
+    separator === -1 ||
     separator + 2 >= data.length ||
     data[separator + 1] !== 0
   ) {

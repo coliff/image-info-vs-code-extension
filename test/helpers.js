@@ -1,8 +1,8 @@
 "use strict";
 
-const fs = require("fs/promises");
-const os = require("os");
-const path = require("path");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 
 async function withTempFile(name, contents, run) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "image-info-"));
@@ -88,8 +88,7 @@ function ico(entries) {
   const directory = Buffer.alloc(6 + entries.length * 16);
   directory.writeUInt16LE(1, 2);
   directory.writeUInt16LE(entries.length, 4);
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
+  for (const [index, entry] of entries.entries()) {
     const offset = 6 + index * 16;
     directory[offset] = entry.width === 256 ? 0 : entry.width;
     directory[offset + 1] = entry.height === 256 ? 0 : entry.height;

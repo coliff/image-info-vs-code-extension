@@ -1,10 +1,11 @@
 "use strict";
 
 function iccDescription(profile) {
-  if (!Buffer.isBuffer(profile) || profile.length < 132) {
-    return null;
-  }
-  if (profile.toString("ascii", 36, 40) !== "acsp") {
+  if (
+    !Buffer.isBuffer(profile) ||
+    profile.length < 132 ||
+    profile.toString("ascii", 36, 40) !== "acsp"
+  ) {
     return null;
   }
   const count = profile.readUInt32BE(128);
@@ -75,7 +76,7 @@ function readLocalizedDescription(profile, tagOffset, end) {
     if (code === 0) {
       break;
     }
-    text += String.fromCharCode(code);
+    text += String.fromCodePoint(code);
   }
   return cleanProfileText(text);
 }

@@ -1,7 +1,7 @@
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 const vscode = require("vscode");
 
 const { getImageInfo, isImagePath } = require("./imageInfo");
@@ -17,8 +17,9 @@ function activate(context) {
 }
 
 class ImageInfoController {
+  disposed = false;
+
   constructor() {
-    this.disposed = false;
     this.loadingTimer = undefined;
     this.provider = new ImageInfoViewProvider(() => {
       void this.refresh();
@@ -306,7 +307,7 @@ async function readSvgPreview(filePath) {
 }
 
 function globEscape(value) {
-  return value.replaceAll(/[\\*?[\]{}]/gu, "\\$&");
+  return value.replaceAll(/[\\*?[\]{}]/gu, String.raw`\$&`);
 }
 
 module.exports = {

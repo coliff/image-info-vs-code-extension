@@ -52,14 +52,15 @@ function renderImageInfo(info, location, options = {}) {
       formatTimestamp(info.lastWrote) ?? localize("Not available"),
     ],
   ];
-  const exifLabels = Object.keys(info.exif).sort((left, right) =>
+  const exifLabels = Object.keys(info.exif).toSorted((left, right) =>
     left.localeCompare(right, "en"),
   );
-  const exif = exifLabels.length
-    ? `<section class="exif"><h2>EXIF</h2><table>${exifLabels
-        .map((label) => row(label, info.exif[label]))
-        .join("")}</table></section>`
-    : "";
+  const exif =
+    exifLabels.length > 0
+      ? `<section class="exif"><h2>EXIF</h2><table>${exifLabels
+          .map((label) => row(label, info.exif[label]))
+          .join("")}</table></section>`
+      : "";
   const detailsHeading = exif
     ? `<h2>${escapeHtml(localize("Details"))}</h2>`
     : "";
@@ -113,7 +114,7 @@ ${body}
 }
 
 function row(label, value) {
-  if (value === null || value === undefined || value === "") {
+  if ([null, undefined, ""].includes(value)) {
     return "";
   }
   return `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`;
@@ -255,9 +256,7 @@ function formatDuration(milliseconds) {
   }
   const seconds = milliseconds / 1000;
   if (seconds < 60) {
-    const shown = (
-      seconds >= 10 ? seconds.toFixed(0) : seconds.toFixed(1)
-    ).replace(/\.0$/u, "");
+    const shown = seconds.toFixed(seconds >= 10 ? 0 : 1).replace(/\.0$/u, "");
     return `${shown} s`;
   }
   const minutes = Math.floor(seconds / 60);
@@ -299,7 +298,7 @@ function formatBytes(bytes) {
     value /= 1024;
     unitIndex += 1;
   }
-  const rounded = value >= 10 ? value.toFixed(0) : value.toFixed(1);
+  const rounded = value.toFixed(value >= 10 ? 0 : 1);
   const shown = rounded.endsWith(".0") ? rounded.slice(0, -2) : rounded;
   return localize(
     "{0} ({1} bytes)",
@@ -328,7 +327,7 @@ function formatTimestamp(date) {
 
 function dateLocale() {
   try {
-    return Intl.DateTimeFormat.supportedLocalesOf(language()).length
+    return Intl.DateTimeFormat.supportedLocalesOf(language()).length > 0
       ? language()
       : undefined;
   } catch {
@@ -343,7 +342,7 @@ function translate(value) {
 }
 
 function formatNumber(value) {
-  if (Number.isInteger(value)) {
+  if (Number.isSafeInteger(value)) {
     return String(value);
   }
   return String(Math.round(value * 100) / 100);

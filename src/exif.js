@@ -125,11 +125,10 @@ function exifRecord(tags) {
 }
 
 function collectExif(value, prefix, entries) {
-  for (const key of Object.keys(value)) {
+  for (const [key, child] of Object.entries(value)) {
     if (key === "errors" || (!prefix && HIDDEN_EXIF_KEYS.has(key))) {
       continue;
     }
-    const child = value[key];
     const label = prefix ? `${prefix} ${key}` : key;
     const list = listValues(child);
     if (list) {
@@ -159,7 +158,7 @@ function listValues(value) {
     !Buffer.isBuffer(value) &&
     value.length <= 8
   ) {
-    return Array.from(value);
+    return [...value];
   }
   if (isArrayLike(value)) {
     return Object.values(value);
@@ -208,13 +207,16 @@ function formatExifValue(value) {
   }
   if (Array.isArray(value)) {
     const parts = value.map((item) => formatExifValue(item)).filter(Boolean);
-    return parts.length ? parts.join(", ") : null;
+    return parts.length > 0 ? parts.join(", ") : null;
   }
   return null;
 }
 
+function pad(part) {
+  return String(part).padStart(2, "0");
+}
+
 function formatExifDate(date) {
-  const pad = (part) => String(part).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
