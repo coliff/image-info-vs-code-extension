@@ -2,5 +2,5 @@
   "command.show.title": "Bildinformationen anzeigen",
   "configuration.autoShow.description": "Das Image Info-Panel automatisch öffnen, wenn ein Bild den Fokus hat.",
   "configuration.showUncompressedSize.description": "Die unkomprimierte Größe anzeigen, also den Speicher, den die decodierten Pixel belegen.",
-  "description": "VS Code-Erweiterung zum Anzeigen von Informationen über Bilder."
+  "description": "Zeigt Bildabmessungen, Dateigröße, EXIF-Daten, Farbprofil und mehr für AVIF, HEIC, JPEG, PNG, SVG, WebP und weitere Formate an."
 }

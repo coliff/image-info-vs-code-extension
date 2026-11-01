@@ -7,6 +7,20 @@
   "categories": [
     "Other"
   ],
+  "keywords": [
+    "avif",
+    "color profile",
+    "dimensions",
+    "exif",
+    "heic",
+    "image",
+    "image size",
+    "jpeg",
+    "metadata",
+    "png",
+    "svg",
+    "webp"
+  ],
   "homepage": "https://christianoliff.com/",
   "license": "MIT",
   "author": "C.Oliff",
