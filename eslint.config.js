@@ -10,6 +10,12 @@ module.exports = [
   },
   js.configs.all,
   {
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+      reportUnusedInlineConfigs: "error",
+    },
+  },
+  {
     files: ["**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
@@ -17,8 +23,12 @@ module.exports = [
       sourceType: "commonjs",
     },
     rules: {
-      // Image parsers use bitwise math, magic numbers, continue, and long functions.
-      complexity: "off",
+      /*
+       * Image parsers use bitwise math, magic numbers and continue. Size and
+       * complexity limits sit just above the largest existing parser, so they
+       * stop growth without forcing a rewrite.
+       */
+      complexity: ["error", 32],
       "func-style": "off",
       "id-length": [
         "error",
@@ -27,10 +37,24 @@ module.exports = [
         },
       ],
       "max-classes-per-file": "off",
-      "max-lines": "off",
-      "max-lines-per-function": "off",
-      "max-params": "off",
-      "max-statements": "off",
+      "max-lines": [
+        "error",
+        {
+          max: 1000,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
+      "max-lines-per-function": [
+        "error",
+        {
+          max: 110,
+          skipBlankLines: true,
+          skipComments: true,
+        },
+      ],
+      "max-params": ["error", 5],
+      "max-statements": ["error", 55],
       "no-bitwise": "off",
       "no-continue": "off",
       "no-magic-numbers": "off",
@@ -45,8 +69,10 @@ module.exports = [
       "no-unused-vars": [
         "error",
         {
-          args: "after-used",
+          args: "all",
           argsIgnorePattern: "^_",
+          caughtErrors: "all",
+          reportUsedIgnorePattern: true,
           varsIgnorePattern: "^_",
         },
       ],
@@ -68,6 +94,19 @@ module.exports = [
         },
       ],
       "sort-keys": "off",
+    },
+  },
+  {
+    // Test suites are single long describe() callbacks.
+    files: ["test/**/*.js"],
+    rules: {
+      "max-lines-per-function": "off",
+    },
+  },
+  {
+    files: ["**/*.mjs"],
+    languageOptions: {
+      sourceType: "module",
     },
   },
   prettier,
