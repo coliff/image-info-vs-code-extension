@@ -2,5 +2,5 @@
   "command.show.title": "Show Image Info",
   "configuration.autoShow.description": "Open the Image Info panel automatically when an image is focused.",
   "configuration.showUncompressedSize.description": "Show the uncompressed size, the memory the decoded pixels take.",
-  "description": "VS Code extension to get information about images."
+  "description": "Show image dimensions, file size, EXIF data, color profile, and more for AVIF, HEIC, JPEG, PNG, SVG, WebP, and other formats."
 }
