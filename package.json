@@ -31,8 +31,10 @@
   "main": "./out/extension.js",
   "scripts": {
     "compile": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node22 --sourcemap --loader:.css=text",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint-css": "npx stylelint@17.16.0 'src/*.css' --formatter verbose",
+    "lint-css:fix": "npx stylelint@17.16.0 '**/*.css' --fix --formatter verbose",
+    "lint-js": "eslint .",
+    "lint-js:fix": "eslint . --fix",
     "package": "npm run vscode:prepublish && vsce package",
     "prettier": "prettier --write \"**/*.{css,js,json,md,mjs,yml}\"",
     "spellcheck": "npx cspell \"**/*.{html,js,json,md,yml}\"",
