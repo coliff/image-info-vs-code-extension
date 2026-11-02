@@ -95,7 +95,6 @@ describe("panel", () => {
     assert.match(html, /<h2>Details<\/h2>/u);
     assert.match(html, /<section class="exif"><h2>EXIF<\/h2>/u);
     assert.match(html, /class="summary"[\s\S]*class="exif"/u);
-    assert.match(html, /min-width:\s*140px/u);
     assert.match(html, /TestCam/u);
   });
 

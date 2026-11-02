@@ -2,10 +2,12 @@
 
 const fs = require("fs");
 const path = require("path");
+const { promisify } = require("util");
 const zlib = require("zlib");
 
 const { applyExifMetadata, exifRecord, readExifTags } = require("./exif");
 const {
+  jpegScanOffset,
   readBmpInfo,
   readGifInfo,
   readIcoInfo,
@@ -18,7 +20,14 @@ const {
   sniffFormat,
 } = require("./formats");
 
+const gzip = promisify(zlib.gzip);
+
+const HEAD_BYTES = 1024 * 1024;
 const MAX_READ_BYTES = 64 * 1024 * 1024;
+const MAX_SVG_PREVIEW_BYTES = 2 * 1024 * 1024;
+
+// Reading a file normally updates its access time, which the panel shows.
+const READ_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOATIME ?? 0);
 
 const FORMAT_BY_EXTENSION = {
   avif: "avif",
@@ -67,8 +76,8 @@ function isImagePath(filePath) {
   return Object.hasOwn(FORMAT_BY_EXTENSION, extensionName(filePath));
 }
 
-async function getImageInfo(filePath) {
-  const stats = await fs.promises.stat(filePath);
+async function getImageInfo(filePath, knownStats) {
+  const stats = knownStats ?? (await fs.promises.stat(filePath));
   if (!stats.isFile()) {
     const error = new Error("Image info is only available for files.");
     error.code = "ENOTFILE";
@@ -100,11 +109,11 @@ async function getImageInfo(filePath) {
     maxFall: null,
     note: null,
     orientation: null,
+    svgText: null,
     transfer: null,
   };
 
-  const buffer = await readBytes(filePath, stats.size);
-  const truncated = buffer.length < stats.size;
+  const { buffer, truncated } = await readImageBytes(filePath, stats.size);
   const sniffed = sniffFormat(buffer);
   if (sniffed) {
     info.format = sniffed;
@@ -114,7 +123,10 @@ async function getImageInfo(filePath) {
       "Only the first 64 MB of this file was read, so some metadata may be missing.";
   }
   if (info.format === "svg" && !truncated) {
-    info.gzippedSize = zlib.gzipSync(buffer).length;
+    info.gzippedSize = (await gzip(buffer)).length;
+    if (buffer.length <= MAX_SVG_PREVIEW_BYTES) {
+      info.svgText = buffer.toString("utf8");
+    }
   }
 
   const reader = info.format ? READERS[info.format] : undefined;
@@ -180,18 +192,50 @@ function assignParsed(info, parsed) {
   }
 }
 
-async function readBytes(filePath, size) {
-  if (size <= MAX_READ_BYTES) {
-    return fs.promises.readFile(filePath);
-  }
-  const handle = await fs.promises.open(filePath, "r");
+/*
+ * Reads the start of the file first. A JPEG keeps everything the panel needs
+ * before its first scan, so when the scan starts within that head the rest
+ * of the file is skipped. Other formats keep metadata or animation frames
+ * throughout the file, so they are read in full, up to MAX_READ_BYTES.
+ */
+async function readImageBytes(filePath, size) {
+  const handle = await openForReading(filePath);
   try {
-    const buffer = Buffer.alloc(MAX_READ_BYTES);
-    const { bytesRead } = await handle.read(buffer, 0, MAX_READ_BYTES, 0);
-    return buffer.subarray(0, bytesRead);
+    const head = await readAt(handle, Math.min(size, HEAD_BYTES), 0);
+    if (head.length >= size || jpegScanOffset(head) !== null) {
+      return { buffer: head, truncated: false };
+    }
+    const length = Math.min(size, MAX_READ_BYTES);
+    const buffer = Buffer.alloc(length);
+    head.copy(buffer);
+    const rest = await readAt(
+      handle,
+      length - head.length,
+      head.length,
+      buffer.subarray(head.length),
+    );
+    const total = head.length + rest.length;
+    return { buffer: buffer.subarray(0, total), truncated: total < size };
   } finally {
     await handle.close();
   }
+}
+
+async function openForReading(filePath) {
+  try {
+    return await fs.promises.open(filePath, READ_FLAGS);
+  } catch (error) {
+    // O_NOATIME is only allowed for the file's owner.
+    if (READ_FLAGS !== fs.constants.O_RDONLY && error?.code === "EPERM") {
+      return fs.promises.open(filePath, "r");
+    }
+    throw error;
+  }
+}
+
+async function readAt(handle, length, position, target = Buffer.alloc(length)) {
+  const { bytesRead } = await handle.read(target, 0, length, position);
+  return target.subarray(0, bytesRead);
 }
 
 function formatFromExtension(filePath) {

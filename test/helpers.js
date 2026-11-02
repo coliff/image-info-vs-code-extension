@@ -216,6 +216,7 @@ module.exports = {
   avif,
   bmp,
   box,
+  fullBox,
   gif,
   iccProfile,
   ico,

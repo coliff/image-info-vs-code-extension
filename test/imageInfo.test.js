@@ -53,6 +53,24 @@ describe("getImageInfo", () => {
     });
   });
 
+  it("reads a JPEG larger than the first read", async () => {
+    const sos = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0]);
+    const scan = Buffer.alloc(3 * 1024 * 1024, 0x55);
+    const contents = Buffer.concat([
+      jpeg().subarray(0, -2),
+      sos,
+      scan,
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    await withTempFile("large.jpg", contents, async (filePath) => {
+      const info = await getImageInfo(filePath);
+      assert.equal(info.fileSize, contents.length);
+      assert.deepEqual(info.dimensions, { height: 2, width: 3 });
+      assert.equal(info.exif.Make, "TestCam");
+      assert.equal(info.note, null);
+    });
+  });
+
   it("reads TIFF dimensions and sample depth", async () => {
     await withTempFile("scan.tif", tiff(20, 10), async (filePath) => {
       const info = await getImageInfo(filePath);
@@ -74,6 +92,7 @@ describe("getImageInfo", () => {
       assert.deepEqual(info.dimensions, { height: 7, width: 12 });
       assert.equal(info.bitDepth, null);
       assert.equal(info.gzippedSize, zlib.gzipSync(contents).length);
+      assert.equal(info.svgText, contents.toString("utf8"));
       assert.deepEqual(info.exif, {});
     });
   });
