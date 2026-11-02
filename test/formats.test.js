@@ -102,6 +102,26 @@ describe("image formats", () => {
     assert.equal(readGifInfo(noGlobalTable).bitDepth, 6);
   });
 
+  it("uses a larger local GIF color table for the depth", () => {
+    const header = gif(1, 1);
+    header[10] = 0b11110000;
+    const descriptor = Buffer.alloc(10);
+    descriptor[0] = 0x2c;
+    descriptor.writeUInt16LE(1, 5);
+    descriptor.writeUInt16LE(1, 7);
+    descriptor[9] = 0b10000111;
+    const file = Buffer.concat([
+      header,
+      Buffer.alloc(6),
+      descriptor,
+      Buffer.alloc(3 * 256),
+      Buffer.from([0x08, 0x00, 0x3b]),
+    ]);
+    const info = readGifInfo(file);
+    assert.equal(info.bitDepth, 8);
+    assert.equal(info.bitsPerPixel, 8);
+  });
+
   it("reads GIF animation timing and loop count", () => {
     assert.deepEqual(readGifInfo(animatedGif()).animation, {
       durationMs: 300,
@@ -205,6 +225,36 @@ describe("image formats", () => {
       colorType: "RGB",
       height: 3024,
       width: 4032,
+    });
+  });
+
+  it("combines AVIF item associations split across ipma boxes", () => {
+    const file = isoFile([
+      box("pitm", Buffer.from([0, 0, 0, 0, 0, 1])),
+      box(
+        "iprp",
+        Buffer.concat([
+          box(
+            "ipco",
+            Buffer.concat([
+              ispe(640, 480),
+              fullBox("pixi", Buffer.from([3, 8, 8, 8])),
+            ]),
+          ),
+          box("ipma", Buffer.from([0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0x81])),
+          box(
+            "ipma",
+            Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0x80, 0x02]),
+          ),
+        ]),
+      ),
+    ]);
+    assert.deepEqual(readIsobmffInfo(file), {
+      bitDepth: 8,
+      bitsPerPixel: 24,
+      colorType: "RGB",
+      height: 480,
+      width: 640,
     });
   });
 

@@ -159,7 +159,8 @@ function readAssociations(buffer, start, end, associations) {
       );
       offset += indexSize;
     }
-    associations.set(item, indexes);
+    // An item's associations can be split across several ipma boxes.
+    associations.set(item, [...(associations.get(item) ?? []), ...indexes]);
   }
 }
 

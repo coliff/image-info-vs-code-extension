@@ -176,7 +176,8 @@ class ImageInfoController {
       "|",
     );
     if (!force && this.cache?.key === key) {
-      return this.cache.info;
+      // Other programs can read the file without changing the cache key.
+      return { ...this.cache.info, lastRead: stats.atime };
     }
     const info = await getImageInfo(uri.fsPath, stats);
     this.cache = { info, key };

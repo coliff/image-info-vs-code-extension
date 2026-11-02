@@ -272,12 +272,15 @@ function readGifInfo(buffer) {
     return null;
   }
   const packed = buffer.readUInt8(10);
+  const { animation, localDepth } = readGifFrames(buffer);
   /*
-   * Prefer the global color table size; the color resolution field is often
-   * left at 8 bits by encoders, whatever the palette holds.
+   * Use the largest color table, global or per frame. The color resolution
+   * field is often left at 8 bits by encoders, whatever the palettes hold,
+   * so it is only a fallback for files without any table.
    */
+  const globalDepth = (packed & 0x80) === 0 ? 0 : (packed & 0x07) + 1;
   const bitDepth =
-    (packed & 0x80) === 0 ? ((packed >> 4) & 0x07) + 1 : (packed & 0x07) + 1;
+    Math.max(globalDepth, localDepth) || ((packed >> 4) & 0x07) + 1;
   const parsed = {
     bitDepth,
     bitsPerPixel: bitDepth,
@@ -285,7 +288,6 @@ function readGifInfo(buffer) {
     height: buffer.readUInt16LE(8),
     width: buffer.readUInt16LE(6),
   };
-  const animation = readGifAnimation(buffer);
   if (animation) {
     parsed.animation = animation;
   }
@@ -650,13 +652,14 @@ function assembleJpegIcc(parts, count) {
   return iccDescription(Buffer.concat(chunks));
 }
 
-function readGifAnimation(buffer) {
+function readGifFrames(buffer) {
   let offset = 13;
   if ((buffer[10] & 0x80) !== 0) {
     offset += 3 * (1 << ((buffer[10] & 0x07) + 1));
   }
   let durationCs = 0;
   let frames = 0;
+  let localDepth = 0;
   let loops = null;
   let pendingDelay = 0;
   let guard = 0;
@@ -703,6 +706,7 @@ function readGifAnimation(buffer) {
       const packed = buffer[offset + 9];
       offset += 10;
       if ((packed & 0x80) !== 0) {
+        localDepth = Math.max(localDepth, (packed & 0x07) + 1);
         offset += 3 * (1 << ((packed & 0x07) + 1));
       }
       if (offset >= buffer.length) {
@@ -720,10 +724,11 @@ function readGifAnimation(buffer) {
       break;
     }
   }
-  if (frames < 2) {
-    return null;
-  }
-  return { durationMs: durationCs * 10, frames, loops };
+  return {
+    animation:
+      frames < 2 ? null : { durationMs: durationCs * 10, frames, loops },
+    localDepth,
+  };
 }
 
 function skipGifSubBlocks(buffer, offset) {
