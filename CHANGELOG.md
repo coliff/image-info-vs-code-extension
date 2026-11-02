@@ -2,6 +2,16 @@
 
 ## 1.0.4
 
+- Show the correct dimensions and color type for AVIF and HEIC images with
+  transparency or tiles.
+- Show the correct bit depth for GIFs, including palettes set per frame.
+- Label HEIF files as HEIF instead of HEIC.
+- Stop the panel from changing the file's Read time when it reads the image.
+- Stop the panel from flickering and re-reading the image when other tabs
+  change.
+- Read large JPEGs faster by skipping the image data after the metadata.
+- Lower the panel's memory use while it is hidden.
+
 ## 1.0.3
 
 - Add Open VSX Registry compatibility.

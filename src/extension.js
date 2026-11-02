@@ -18,6 +18,7 @@ function activate(context) {
 
 class ImageInfoController {
   constructor() {
+    this.cache = undefined;
     this.disposed = false;
     this.loadingTimer = undefined;
     this.provider = new ImageInfoViewProvider(() => {
@@ -35,9 +36,7 @@ class ImageInfoController {
 
   start() {
     this.subscriptions.push(
-      vscode.window.registerWebviewViewProvider(VIEW_ID, this.provider, {
-        webviewOptions: { retainContextWhenHidden: true },
-      }),
+      vscode.window.registerWebviewViewProvider(VIEW_ID, this.provider),
       vscode.window.tabGroups.onDidChangeTabs(() => {
         this.queueEditorsChanged();
       }),
@@ -100,7 +99,10 @@ class ImageInfoController {
     const changed = next !== this.uriKey;
     this.uri = uri;
     this.uriKey = next;
-    this.watch(uri);
+    if (changed) {
+      this.cache = undefined;
+      this.watch(uri);
+    }
     const shouldReveal = Boolean(next && changed && autoShow());
     if (shouldReveal) {
       await revealView();
@@ -140,17 +142,15 @@ class ImageInfoController {
     }, 100);
 
     try {
-      const info = await getImageInfo(uri.fsPath);
+      const info = await this.readInfo(uri, options.force);
       if (request !== this.request) {
         return;
       }
       clearTimeout(this.loadingTimer);
       const location = vscode.workspace.asRelativePath(uri, false);
-      const previewSrc =
-        info.format === "svg" ? await readSvgPreview(uri.fsPath) : null;
-      if (request !== this.request) {
-        return;
-      }
+      const previewSrc = info.svgText
+        ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(info.svgText)}`
+        : null;
       this.provider.setHtml(
         renderImageInfo(info, location, {
           previewSrc,
@@ -164,6 +164,24 @@ class ImageInfoController {
       clearTimeout(this.loadingTimer);
       this.provider.setHtml(renderMessage(readErrorMessage(error)));
     }
+  }
+
+  /*
+   * Tab events fire often, for example when any editor becomes dirty, so the
+   * last result is reused until the file's size or timestamps change.
+   */
+  async readInfo(uri, force) {
+    const stats = await fs.promises.stat(uri.fsPath);
+    const key = [uri.toString(), stats.size, stats.mtimeMs, stats.ctimeMs].join(
+      "|",
+    );
+    if (!force && this.cache?.key === key) {
+      // Other programs can read the file without changing the cache key.
+      return { ...this.cache.info, lastRead: stats.atime };
+    }
+    const info = await getImageInfo(uri.fsPath, stats);
+    this.cache = { info, key };
+    return info;
   }
 
   watch(uri) {
@@ -231,6 +249,10 @@ class ImageInfoViewProvider {
   }
 
   setHtml(html) {
+    // Assigning the same HTML still reloads the webview, which flickers.
+    if (html === this.html) {
+      return;
+    }
     this.html = html;
     if (this.view) {
       this.view.webview.html = html;
@@ -290,19 +312,6 @@ function readErrorMessage(error) {
     return localize("Image info is only available for files.");
   }
   return localize("The image could not be read.");
-}
-
-async function readSvgPreview(filePath) {
-  try {
-    const stats = await fs.promises.stat(filePath);
-    if (stats.size > 2 * 1024 * 1024) {
-      return null;
-    }
-    const text = await fs.promises.readFile(filePath, "utf8");
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-  } catch {
-    return null;
-  }
 }
 
 function globEscape(value) {

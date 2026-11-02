@@ -3,6 +3,7 @@
 const zlib = require("zlib");
 
 const { iccDescription } = require("./icc");
+const { readIsobmffInfo } = require("./isobmff");
 
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -35,44 +36,6 @@ const JPEG_ENCODING = {
   0xce: "Differential progressive",
   0xcf: "Differential lossless",
 };
-
-const COLOR_PRIMARIES = {
-  1: "BT.709",
-  4: "BT.470 M",
-  5: "BT.601",
-  6: "BT.601",
-  9: "BT.2020",
-  11: "DCI P3",
-  12: "Display P3",
-  22: "EBU 3213",
-};
-
-const TRANSFER_CHARACTERISTICS = {
-  1: "BT.709",
-  4: "BT.470 M",
-  5: "BT.601",
-  6: "BT.601",
-  8: "Linear",
-  13: "sRGB",
-  14: "BT.2020",
-  15: "BT.2020",
-  16: "PQ",
-  18: "HLG",
-};
-
-const ISO_CONTAINERS = new Set([
-  "dinf",
-  "edts",
-  "ipco",
-  "iprp",
-  "mdia",
-  "minf",
-  "moof",
-  "moov",
-  "stbl",
-  "traf",
-  "udta",
-]);
 
 function sniffFormat(buffer) {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
@@ -135,11 +98,12 @@ function sniffIsobmff(buffer) {
     brands.has("heic") ||
     brands.has("heix") ||
     brands.has("hevc") ||
-    brands.has("hevx") ||
-    brands.has("mif1") ||
-    brands.has("msf1")
+    brands.has("hevx")
   ) {
     return "heic";
+  }
+  if (brands.has("mif1") || brands.has("msf1")) {
+    return "heif";
   }
   return null;
 }
@@ -190,25 +154,73 @@ function readJpegInfo(buffer) {
     return null;
   }
 
-  let bitDepth = null;
-  let chroma = null;
-  let colorType = null;
-  let components = null;
-  let encoding = null;
-  let height = null;
-  let width = null;
+  let frame = null;
+  let invalid = false;
   const icc = { count: null, parts: [] };
-  let offset = 2;
-
-  while (offset + 1 < buffer.length) {
-    if (buffer[offset] !== 0xff) {
-      break;
+  walkJpegSegments(buffer, (marker, offset, segmentLength) => {
+    if (JPEG_SOF.has(marker) && frame === null) {
+      if (segmentLength < 8) {
+        invalid = true;
+        return false;
+      }
+      frame = jpegFrame(buffer, marker, offset, segmentLength);
+    } else if (marker === 0xe2) {
+      collectJpegIcc(buffer.subarray(offset + 2, offset + segmentLength), icc);
     }
+    return true;
+  });
+
+  if (invalid || frame === null) {
+    return null;
+  }
+  const { chroma, components, encoding, ...parsed } = frame;
+  parsed.bitsPerPixel = parsed.colorType ? parsed.bitDepth * components : null;
+  if (encoding) {
+    parsed.encoding = encoding;
+  }
+  if (chroma) {
+    parsed.chroma = chroma;
+  }
+  const colorProfile = assembleJpegIcc(icc.parts, icc.count);
+  if (colorProfile) {
+    parsed.colorProfile = colorProfile;
+  }
+  return parsed;
+}
+
+function jpegFrame(buffer, marker, offset, segmentLength) {
+  const components = buffer[offset + 7];
+  return {
+    bitDepth: buffer[offset + 2],
+    chroma: jpegChroma(buffer, offset + 8, components, segmentLength - 8),
+    colorType: jpegColorType(components),
+    components,
+    encoding: JPEG_ENCODING[marker] ?? null,
+    height: buffer.readUInt16BE(offset + 3),
+    width: buffer.readUInt16BE(offset + 5),
+  };
+}
+
+/*
+ * Calls the visitor with each marker segment before the first scan, and
+ * returns the offset of the start-of-scan marker, or null when the buffer
+ * ends before it. Everything the panel needs sits before the first scan.
+ */
+function jpegScanOffset(buffer) {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) {
+    return null;
+  }
+  return walkJpegSegments(buffer, () => true);
+}
+
+function walkJpegSegments(buffer, visitor) {
+  let offset = 2;
+  while (offset + 1 < buffer.length && buffer[offset] === 0xff) {
     while (offset < buffer.length && buffer[offset] === 0xff) {
       offset += 1;
     }
     if (offset >= buffer.length) {
-      break;
+      return null;
     }
     const marker = buffer[offset];
     offset += 1;
@@ -221,54 +233,21 @@ function readJpegInfo(buffer) {
       continue;
     }
     if (offset + 2 > buffer.length) {
-      break;
+      return null;
     }
     const segmentLength = buffer.readUInt16BE(offset);
     if (segmentLength < 2 || offset + segmentLength > buffer.length) {
-      break;
+      return null;
     }
-    const data = buffer.subarray(offset + 2, offset + segmentLength);
-    if (JPEG_SOF.has(marker) && width === null) {
-      if (segmentLength < 8) {
-        return null;
-      }
-      bitDepth = buffer[offset + 2];
-      height = buffer.readUInt16BE(offset + 3);
-      width = buffer.readUInt16BE(offset + 5);
-      components = buffer[offset + 7];
-      colorType = jpegColorType(components);
-      encoding = JPEG_ENCODING[marker] ?? null;
-      chroma = jpegChroma(buffer, offset + 8, components, segmentLength - 8);
-    } else if (marker === 0xe2) {
-      collectJpegIcc(data, icc);
+    if (!visitor(marker, offset, segmentLength)) {
+      return null;
     }
     if (marker === 0xda) {
-      break;
+      return offset - 2;
     }
     offset += segmentLength;
   }
-
-  if (width === null || height === null) {
-    return null;
-  }
-  const parsed = {
-    bitDepth,
-    bitsPerPixel: colorType ? bitDepth * components : null,
-    colorType,
-    height,
-    width,
-  };
-  if (encoding) {
-    parsed.encoding = encoding;
-  }
-  if (chroma) {
-    parsed.chroma = chroma;
-  }
-  const colorProfile = assembleJpegIcc(icc.parts, icc.count);
-  if (colorProfile) {
-    parsed.colorProfile = colorProfile;
-  }
-  return parsed;
+  return null;
 }
 
 function jpegColorType(components) {
@@ -293,7 +272,15 @@ function readGifInfo(buffer) {
     return null;
   }
   const packed = buffer.readUInt8(10);
-  const bitDepth = ((packed >> 4) & 0x07) + 1;
+  const { animation, localDepth } = readGifFrames(buffer);
+  /*
+   * Use the largest color table, global or per frame. The color resolution
+   * field is often left at 8 bits by encoders, whatever the palettes hold,
+   * so it is only a fallback for files without any table.
+   */
+  const globalDepth = (packed & 0x80) === 0 ? 0 : (packed & 0x07) + 1;
+  const bitDepth =
+    Math.max(globalDepth, localDepth) || ((packed >> 4) & 0x07) + 1;
   const parsed = {
     bitDepth,
     bitsPerPixel: bitDepth,
@@ -301,7 +288,6 @@ function readGifInfo(buffer) {
     height: buffer.readUInt16LE(8),
     width: buffer.readUInt16LE(6),
   };
-  const animation = readGifAnimation(buffer);
   if (animation) {
     parsed.animation = animation;
   }
@@ -493,110 +479,6 @@ function readIcoInfo(buffer) {
   };
 }
 
-function readIsobmffInfo(buffer) {
-  const found = {
-    bitDepth: null,
-    bitsPerPixel: null,
-    colorType: null,
-    height: null,
-    width: null,
-  };
-
-  function visit(type, contentStart, contentEnd) {
-    if (type === "meta") {
-      if (contentStart + 4 < contentEnd) {
-        walkBoxes(buffer, contentStart + 4, contentEnd, visit);
-      }
-      return;
-    }
-    if (ISO_CONTAINERS.has(type)) {
-      walkBoxes(buffer, contentStart, contentEnd, visit);
-      return;
-    }
-    if (type === "ispe" && contentEnd - contentStart >= 12) {
-      found.width = buffer.readUInt32BE(contentStart + 4);
-      found.height = buffer.readUInt32BE(contentStart + 8);
-      return;
-    }
-    if (type === "pixi" && contentEnd - contentStart >= 6) {
-      const channels = buffer[contentStart + 4];
-      if (channels > 0 && contentStart + 4 + channels < contentEnd) {
-        const samples = [];
-        for (let index = 0; index < channels; index += 1) {
-          samples.push(buffer[contentStart + 5 + index]);
-        }
-        found.bitDepth = samples[0];
-        found.bitsPerPixel = samples.reduce((sum, sample) => sum + sample, 0);
-        found.colorType = colorTypeFromChannels(channels);
-      }
-      return;
-    }
-    if (type === "colr") {
-      readColorInformation(buffer, contentStart, contentEnd, found);
-      return;
-    }
-    if (type === "clli" && contentEnd - contentStart >= 4) {
-      found.maxCll = buffer.readUInt16BE(contentStart);
-      found.maxFall = buffer.readUInt16BE(contentStart + 2);
-    }
-  }
-
-  walkBoxes(buffer, 0, buffer.length, visit);
-  if (found.width === null || found.height === null) {
-    return null;
-  }
-  const parsed = {
-    bitDepth: found.bitDepth,
-    bitsPerPixel: found.bitsPerPixel,
-    colorType: found.colorType,
-    height: found.height,
-    width: found.width,
-  };
-  if (found.colorPrimaries) {
-    parsed.colorPrimaries = found.colorPrimaries;
-  }
-  if (found.colorProfile) {
-    parsed.colorProfile = found.colorProfile;
-  }
-  if (typeof found.maxCll === "number") {
-    parsed.maxCll = found.maxCll;
-  }
-  if (typeof found.maxFall === "number") {
-    parsed.maxFall = found.maxFall;
-  }
-  if (found.transfer) {
-    parsed.transfer = found.transfer;
-  }
-  return parsed;
-}
-
-function walkBoxes(buffer, start, end, visitor) {
-  let offset = start;
-  while (offset + 8 <= end) {
-    let size = buffer.readUInt32BE(offset);
-    const type = buffer.toString("ascii", offset + 4, offset + 8);
-    let header = 8;
-    if (size === 1) {
-      if (offset + 16 > end) {
-        return;
-      }
-      const large = buffer.readBigUInt64BE(offset + 8);
-      if (large > BigInt(Number.MAX_SAFE_INTEGER)) {
-        return;
-      }
-      size = Number(large);
-      header = 16;
-    } else if (size === 0) {
-      size = end - offset;
-    }
-    if (!Number.isFinite(size) || size < header || offset + size > end) {
-      return;
-    }
-    visitor(type, offset + header, offset + size);
-    offset += size;
-  }
-}
-
 function readSvgInfo(buffer) {
   const text = buffer.toString("utf8").replace(/^\uFEFF/u, "");
   const tag = text.match(/<svg\b(?<attributes>[^>]*)>/iu);
@@ -770,13 +652,14 @@ function assembleJpegIcc(parts, count) {
   return iccDescription(Buffer.concat(chunks));
 }
 
-function readGifAnimation(buffer) {
+function readGifFrames(buffer) {
   let offset = 13;
   if ((buffer[10] & 0x80) !== 0) {
     offset += 3 * (1 << ((buffer[10] & 0x07) + 1));
   }
   let durationCs = 0;
   let frames = 0;
+  let localDepth = 0;
   let loops = null;
   let pendingDelay = 0;
   let guard = 0;
@@ -823,6 +706,7 @@ function readGifAnimation(buffer) {
       const packed = buffer[offset + 9];
       offset += 10;
       if ((packed & 0x80) !== 0) {
+        localDepth = Math.max(localDepth, (packed & 0x07) + 1);
         offset += 3 * (1 << ((packed & 0x07) + 1));
       }
       if (offset >= buffer.length) {
@@ -840,10 +724,11 @@ function readGifAnimation(buffer) {
       break;
     }
   }
-  if (frames < 2) {
-    return null;
-  }
-  return { durationMs: durationCs * 10, frames, loops };
+  return {
+    animation:
+      frames < 2 ? null : { durationMs: durationCs * 10, frames, loops },
+    localDepth,
+  };
 }
 
 function skipGifSubBlocks(buffer, offset) {
@@ -857,31 +742,6 @@ function skipGifSubBlocks(buffer, offset) {
     position += size;
   }
   return position;
-}
-
-function readColorInformation(buffer, start, end, found) {
-  if (end - start < 4) {
-    return;
-  }
-  const colourType = buffer.toString("ascii", start, start + 4);
-  if (colourType === "nclx" && end - start >= 11) {
-    found.colorPrimaries = colorCodeName(
-      buffer.readUInt16BE(start + 4),
-      COLOR_PRIMARIES,
-    );
-    found.transfer = colorCodeName(
-      buffer.readUInt16BE(start + 6),
-      TRANSFER_CHARACTERISTICS,
-    );
-    return;
-  }
-  if (colourType === "rICC" || colourType === "prof") {
-    found.colorProfile = iccDescription(buffer.subarray(start + 4, end));
-  }
-}
-
-function colorCodeName(code, names) {
-  return names[code] ?? `Code ${code}`;
 }
 
 function readTiffColorProfile(buffer) {
@@ -931,23 +791,11 @@ function readTiffColorProfile(buffer) {
   return null;
 }
 
-function colorTypeFromChannels(count) {
-  if (count === 1) {
-    return "Grayscale";
-  }
-  if (count === 3) {
-    return "RGB";
-  }
-  if (count === 4) {
-    return "RGBA";
-  }
-  return null;
-}
-
 module.exports = {
   readBmpInfo,
   readGifInfo,
   readIcoInfo,
+  jpegScanOffset,
   readIsobmffInfo,
   readJpegInfo,
   readPngInfo,

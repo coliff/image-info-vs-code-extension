@@ -5,6 +5,7 @@ const { describe, it } = require("node:test");
 const zlib = require("zlib");
 
 const {
+  jpegScanOffset,
   readBmpInfo,
   readGifInfo,
   readIcoInfo,
@@ -19,6 +20,7 @@ const {
   avif,
   bmp,
   box,
+  fullBox,
   gif,
   iccProfile,
   ico,
@@ -89,6 +91,35 @@ describe("image formats", () => {
       height: 20,
       width: 10,
     });
+  });
+
+  it("reads GIF depth from the global color table size", () => {
+    const sixteenColors = gif(4, 4);
+    sixteenColors[10] = 0b11110011;
+    assert.equal(readGifInfo(sixteenColors).bitDepth, 4);
+    const noGlobalTable = gif(4, 4);
+    noGlobalTable[10] = 0b01010000;
+    assert.equal(readGifInfo(noGlobalTable).bitDepth, 6);
+  });
+
+  it("uses a larger local GIF color table for the depth", () => {
+    const header = gif(1, 1);
+    header[10] = 0b11110000;
+    const descriptor = Buffer.alloc(10);
+    descriptor[0] = 0x2c;
+    descriptor.writeUInt16LE(1, 5);
+    descriptor.writeUInt16LE(1, 7);
+    descriptor[9] = 0b10000111;
+    const file = Buffer.concat([
+      header,
+      Buffer.alloc(6),
+      descriptor,
+      Buffer.alloc(3 * 256),
+      Buffer.from([0x08, 0x00, 0x3b]),
+    ]);
+    const info = readGifInfo(file);
+    assert.equal(info.bitDepth, 8);
+    assert.equal(info.bitsPerPixel, 8);
   });
 
   it("reads GIF animation timing and loop count", () => {
@@ -166,6 +197,87 @@ describe("image formats", () => {
     });
   });
 
+  it("reads the primary AVIF item, not its alpha plane or tiles", () => {
+    const primary = Buffer.from([0, 0, 0, 0, 0, 1]);
+    // Item 1 uses properties 1 and 2; item 2 (alpha) uses 3 and 4.
+    const associations = Buffer.from([
+      0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 2, 0x81, 0x82, 0, 2, 2, 0x83, 0x84,
+    ]);
+    const properties = [
+      ispe(4032, 3024),
+      fullBox("pixi", Buffer.from([3, 10, 10, 10])),
+      ispe(8000, 8000),
+      fullBox("pixi", Buffer.from([1, 8])),
+    ];
+    const file = isoFile([
+      box("pitm", primary),
+      box(
+        "iprp",
+        Buffer.concat([
+          box("ipco", Buffer.concat(properties)),
+          box("ipma", associations),
+        ]),
+      ),
+    ]);
+    assert.deepEqual(readIsobmffInfo(file), {
+      bitDepth: 10,
+      bitsPerPixel: 30,
+      colorType: "RGB",
+      height: 3024,
+      width: 4032,
+    });
+  });
+
+  it("combines AVIF item associations split across ipma boxes", () => {
+    const file = isoFile([
+      box("pitm", Buffer.from([0, 0, 0, 0, 0, 1])),
+      box(
+        "iprp",
+        Buffer.concat([
+          box(
+            "ipco",
+            Buffer.concat([
+              ispe(640, 480),
+              fullBox("pixi", Buffer.from([3, 8, 8, 8])),
+            ]),
+          ),
+          box("ipma", Buffer.from([0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0x81])),
+          box(
+            "ipma",
+            Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0x80, 0x02]),
+          ),
+        ]),
+      ),
+    ]);
+    assert.deepEqual(readIsobmffInfo(file), {
+      bitDepth: 8,
+      bitsPerPixel: 24,
+      colorType: "RGB",
+      height: 480,
+      width: 640,
+    });
+  });
+
+  it("falls back to the largest AVIF size without item associations", () => {
+    const file = isoFile([
+      box(
+        "iprp",
+        box(
+          "ipco",
+          Buffer.concat([
+            ispe(4032, 3024),
+            fullBox("pixi", Buffer.from([3, 8, 8, 8])),
+            ispe(512, 512),
+            fullBox("pixi", Buffer.from([1, 8])),
+          ]),
+        ),
+      ),
+    ]);
+    const info = readIsobmffInfo(file);
+    assert.deepEqual([info.width, info.height], [4032, 3024]);
+    assert.equal(info.colorType, "RGB");
+  });
+
   it("reads AVIF HDR color and light levels", () => {
     const colr = Buffer.alloc(11);
     colr.write("nclx", 0, "ascii");
@@ -225,6 +337,20 @@ describe("image formats", () => {
     assert.equal(sniffFormat(webp(2, 2, false)), "webp");
     assert.equal(sniffFormat(avif(2, 2)), "avif");
     assert.equal(sniffFormat(svg("<svg></svg>")), "svg");
+  });
+
+  it("tells HEIC apart from other HEIF files", () => {
+    assert.equal(sniffFormat(isoFile([], ["heic", "mif1", "heic"])), "heic");
+    assert.equal(sniffFormat(isoFile([], ["mif1", "mif1", "miaf"])), "heif");
+  });
+
+  it("finds where a JPEG's first scan starts", () => {
+    const sos = jpegSegment(0xda, Buffer.from([1, 1, 0, 0, 0x3f, 0]));
+    const header = jpeg().subarray(0, -2);
+    const file = Buffer.concat([header, sos, Buffer.alloc(32)]);
+    assert.equal(jpegScanOffset(file), header.length);
+    assert.equal(jpegScanOffset(header), null);
+    assert.equal(jpegScanOffset(png(1, 1, 8, 2)), null);
   });
 });
 
@@ -360,4 +486,24 @@ function tiffWithProfile(profile) {
   file.writeUInt32LE(profileOffset, entry + 8);
   profile.copy(file, profileOffset);
   return file;
+}
+
+function ispe(width, height) {
+  const dimensions = Buffer.alloc(8);
+  dimensions.writeUInt32BE(width, 0);
+  dimensions.writeUInt32BE(height, 4);
+  return fullBox("ispe", dimensions);
+}
+
+function isoFile(metaChildren, brands = ["avif", "avif", "mif1"]) {
+  const [major, ...compatible] = brands;
+  const brand = Buffer.alloc(8 + compatible.length * 4);
+  brand.write(major, 0, "ascii");
+  compatible.forEach((name, index) => {
+    brand.write(name, 8 + index * 4, "ascii");
+  });
+  return Buffer.concat([
+    box("ftyp", brand),
+    fullBox("meta", Buffer.concat(metaChildren)),
+  ]);
 }
