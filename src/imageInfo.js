@@ -234,8 +234,26 @@ async function openForReading(filePath) {
 }
 
 async function readAt(handle, length, position, target = Buffer.alloc(length)) {
-  const { bytesRead } = await handle.read(target, 0, length, position);
-  return target.subarray(0, bytesRead);
+  /*
+   * A single read can return fewer bytes than asked, for example on a
+   * network drive, so keep reading until the range is filled or the file ends.
+   */
+  let filled = 0;
+  while (filled < length) {
+    // Each read continues where the last one stopped, so they run in order.
+    // eslint-disable-next-line no-await-in-loop
+    const { bytesRead } = await handle.read(
+      target,
+      filled,
+      length - filled,
+      position + filled,
+    );
+    if (bytesRead === 0) {
+      break;
+    }
+    filled += bytesRead;
+  }
+  return target.subarray(0, filled);
 }
 
 function formatFromExtension(filePath) {
