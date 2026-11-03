@@ -30,9 +30,9 @@
   },
   "main": "./out/extension.js",
   "scripts": {
-    "compile": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node22 --sourcemap --loader:.css=text",
-    "lint-css": "npx stylelint@17.16.0 'src/*.css' --formatter verbose",
-    "lint-css:fix": "npx stylelint@17.16.0 '**/*.css' --fix --formatter verbose",
+    "compile": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node24 --sourcemap --loader:.css=text",
+    "lint-css": "npx stylelint@17.16.0 src/*.css --formatter verbose",
+    "lint-css:fix": "npx stylelint@17.16.0 src/*.css --fix --formatter verbose",
     "lint-js": "eslint .",
     "lint-js:fix": "eslint . --fix",
     "package": "npm run vscode:prepublish && vsce package",
@@ -40,7 +40,7 @@
     "spellcheck": "npx cspell \"**/*.{html,js,json,md,yml}\"",
     "test": "npm run compile && node --check out/extension.js && node --require ./test/css-register.js --test \"test/**/*.test.js\"",
     "vscode:prepublish": "npm run compile -- --minify",
-    "watch": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node22 --sourcemap --loader:.css=text --watch"
+    "watch": "esbuild src/extension.js --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node24 --sourcemap --loader:.css=text --watch"
   },
   "contributes": {
     "commands": [
@@ -99,24 +99,23 @@
     "onStartupFinished"
   ],
   "dependencies": {
-    "exifr": "^7.1.3"
+    "exifr": "7.1.3"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@eslint/js": "10.0.1",
     "@types/vscode": "1.125.0",
-    "@vscode/vsce": "^4.0.0",
-    "esbuild": "^0.28.2",
-    "eslint": "^10.11.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.13.0",
+    "@vscode/vsce": "4.1.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.14.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.13.0",
     "prettier": "3.9.10"
   },
   "engines": {
-    "node": ">=22.23",
     "vscode": "^1.128.0"
   },
   "volta": {
-    "node": "22.23.2"
+    "node": "24.22.2"
   },
   "icon": "media/icon.png",
   "l10n": "./l10n",
