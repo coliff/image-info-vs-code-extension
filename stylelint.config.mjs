@@ -32,13 +32,6 @@ export default {
         ignore: ["after-comment", "inside-single-line-block"],
       },
     ],
-    "custom-property-pattern": [
-      "^([a-z][a-z0-9]*)(-[a-z0-9]+)*$",
-      {
-        message: (name) =>
-          `Expected custom property name "${name}" to be kebab-case`,
-      },
-    ],
     "declaration-block-no-redundant-longhand-properties": true,
     "declaration-empty-line-before": [
       "always",
