@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   run:
-    name: Node 22 on ubuntu-latest
-    runs-on: ubuntu-latest
+    name: Node 22 on ubuntu-slim
+    runs-on: ubuntu-slim
 
     steps:
       - name: Clone repository
