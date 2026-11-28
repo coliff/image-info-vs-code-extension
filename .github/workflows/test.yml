@@ -2,8 +2,8 @@ name: Tests
 
 on:
   push:
-    branches-ignore:
-      - dependabot/**
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 
@@ -32,3 +32,6 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Package extension
+        run: npx vsce package --out image-info.vsix

@@ -97,6 +97,12 @@
       ]
     }
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -117,7 +123,7 @@
     "vscode": "^1.128.0"
   },
   "volta": {
-    "node": "22.23.2"
+    "node": "22.23.5"
   },
   "icon": "media/icon.png",
   "l10n": "./l10n",
