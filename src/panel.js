@@ -141,11 +141,9 @@ function formatMegapixels(info) {
   if (megapixels < 0.01) {
     return null;
   }
-  const digits = megapixels >= 10 ? 1 : 2;
-  let shown = megapixels.toFixed(digits);
-  if (shown.includes(".")) {
-    shown = shown.replace(/0+$/u, "").replace(/\.$/u, "");
-  }
+  const shown = megapixels.toLocaleString(displayLocale(), {
+    maximumFractionDigits: megapixels >= 10 ? 1 : 2,
+  });
   return `${shown} MP`;
 }
 
@@ -222,7 +220,7 @@ function formatNits(value) {
   if (typeof value !== "number" || value <= 0) {
     return null;
   }
-  return `${Math.round(value).toLocaleString("en-US")} nits`;
+  return `${Math.round(value).toLocaleString(displayLocale())} nits`;
 }
 
 function formatAnimation(animation) {
@@ -290,7 +288,7 @@ function formatBitDepth(info) {
 
 function formatBytes(bytes) {
   if (bytes < 1024) {
-    return localize("{0} bytes", bytes.toLocaleString("en-US"));
+    return localize("{0} bytes", bytes.toLocaleString(displayLocale()));
   }
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
@@ -299,12 +297,13 @@ function formatBytes(bytes) {
     value /= 1024;
     unitIndex += 1;
   }
-  const rounded = value >= 10 ? value.toFixed(0) : value.toFixed(1);
-  const shown = rounded.endsWith(".0") ? rounded.slice(0, -2) : rounded;
+  const shown = value.toLocaleString(displayLocale(), {
+    maximumFractionDigits: value >= 10 ? 0 : 1,
+  });
   return localize(
     "{0} ({1} bytes)",
     `${shown} ${units[unitIndex]}`,
-    bytes.toLocaleString("en-US"),
+    bytes.toLocaleString(displayLocale()),
   );
 }
 
@@ -316,7 +315,7 @@ function formatTimestamp(date) {
   ) {
     return null;
   }
-  return new Intl.DateTimeFormat(dateLocale(), {
+  return new Intl.DateTimeFormat(displayLocale(), {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
@@ -326,7 +325,8 @@ function formatTimestamp(date) {
   }).format(date);
 }
 
-function dateLocale() {
+// Dates and numbers follow the VS Code display language when Node supports it.
+function displayLocale() {
   try {
     return Intl.DateTimeFormat.supportedLocalesOf(language()).length
       ? language()
