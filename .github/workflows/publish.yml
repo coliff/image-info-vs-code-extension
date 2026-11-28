@@ -43,7 +43,7 @@ jobs:
         run: npm test
 
       - name: Package extension
-        run: npx vsce package --out extension.vsix
+        run: npx vsce package --allow-missing-repository --out extension.vsix
 
       - name: Publish to VS Code Marketplace
         run: npx vsce publish --oidc --packagePath extension.vsix --skip-duplicate
