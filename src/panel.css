@@ -29,6 +29,11 @@ h2 {
   gap: 16px 28px;
 }
 
+.summary > section {
+  max-width: 100%;
+  min-width: 0;
+}
+
 table {
   background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
   border-collapse: separate;
@@ -37,6 +42,7 @@ table {
   box-shadow:
     0 1px 2px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16)),
     0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16));
+  max-width: 100%;
   min-width: 200px;
   padding: 6px 10px;
   width: max-content;
@@ -53,9 +59,9 @@ th {
 }
 
 td {
+  overflow-wrap: anywhere;
   padding: 1px 0;
   vertical-align: top;
-  word-break: break-word;
 }
 
 .preview {
