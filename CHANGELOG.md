@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5
+
+- Keep the panel working in Restricted Mode (untrusted workspaces).
+- Wrap long EXIF values instead of letting the tables push the panel wider than
+  its view.
+- Format file sizes, megapixels, and nits in the VS Code display language.
+
 ## 1.0.4
 
 - Show the correct dimensions and color type for AVIF and HEIC images with
