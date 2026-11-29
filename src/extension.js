@@ -5,6 +5,7 @@ const path = require("path");
 const vscode = require("vscode");
 
 const { getImageInfo, isImagePath } = require("./imageInfo");
+const { ImageInfoCache } = require("./infoCache");
 const { localize } = require("./l10n");
 const { renderImageInfo, renderMessage } = require("./panel");
 
@@ -18,7 +19,7 @@ function activate(context) {
 
 class ImageInfoController {
   constructor() {
-    this.cache = undefined;
+    this.cache = new ImageInfoCache();
     this.disposed = false;
     this.loadingTimer = undefined;
     this.provider = new ImageInfoViewProvider(() => {
@@ -66,6 +67,7 @@ class ImageInfoController {
 
   dispose() {
     this.disposed = true;
+    this.cache.clear();
     clearTimeout(this.loadingTimer);
     clearTimeout(this.retryTimer);
     clearTimeout(this.watchTimer);
@@ -100,7 +102,6 @@ class ImageInfoController {
     this.uri = uri;
     this.uriKey = next;
     if (changed) {
-      this.cache = undefined;
       this.watch(uri);
     }
     const shouldReveal = Boolean(next && changed && autoShow());
@@ -167,20 +168,20 @@ class ImageInfoController {
   }
 
   /*
-   * Tab events fire often, for example when any editor becomes dirty, so the
-   * last result is reused until the file's size or timestamps change.
+   * Tab events fire often, for example when any editor becomes dirty, and
+   * people switch back and forth between image tabs, so recent results are
+   * reused until the file's size or timestamps change.
    */
   async readInfo(uri, force) {
     const stats = await fs.promises.stat(uri.fsPath);
-    const key = [uri.toString(), stats.size, stats.mtimeMs, stats.ctimeMs].join(
-      "|",
-    );
-    if (!force && this.cache?.key === key) {
-      // Other programs can read the file without changing the cache key.
-      return { ...this.cache.info, lastRead: stats.atime };
+    const key = uri.toString();
+    const cached = force ? undefined : this.cache.get(key, stats);
+    if (cached) {
+      // Other programs can read the file without invalidating the cached info.
+      return { ...cached, lastRead: stats.atime };
     }
     const info = await getImageInfo(uri.fsPath, stats);
-    this.cache = { info, key };
+    this.cache.set(key, stats, info);
     return info;
   }
 
