@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+
+- Show image info instantly when switching back to a recently viewed image,
+  instead of reading the file again. Changed files are still read fresh.
+
 ## 1.0.5
 
 - Keep the panel working in Restricted Mode (untrusted workspaces).
