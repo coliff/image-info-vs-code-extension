@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.7
+
+- Show the correct bit depth for cursors (.cur) and for icons that only record
+  it in the image itself, and the real size of large PNG icons.
+- Show how many times a GIF plays the way browsers play it, and time very short
+  GIF frames as browsers do.
+- Show the orientation of AVIF and HEIC images rotated or mirrored without EXIF.
+- Stop showing durations like "1 min 60 s", sizes like "1,024 KB", and aspect
+  ratios like "1:0" for tiny SVGs.
+
 ## 1.0.6
 
 - Show image info instantly when switching back to a recently viewed image,

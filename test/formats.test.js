@@ -507,3 +507,139 @@ function isoFile(metaChildren, brands = ["avif", "avif", "mif1"]) {
     fullBox("meta", Buffer.concat(metaChildren)),
   ]);
 }
+
+describe("icons, cursors and GIF loops", () => {
+  function iconFile(type, entries) {
+    const directory = ico(entries.map((entry) => entry.directory));
+    directory.writeUInt16LE(type, 2);
+    const images = [];
+    let offset = directory.length;
+    entries.forEach((entry, index) => {
+      directory.writeUInt32LE(entry.image.length, 6 + index * 16 + 8);
+      directory.writeUInt32LE(offset, 6 + index * 16 + 12);
+      images.push(entry.image);
+      offset += entry.image.length;
+    });
+    return Buffer.concat([directory, ...images]);
+  }
+
+  function bitmapHeader(width, height, bitCount) {
+    return bmp(width, height, bitCount).subarray(14);
+  }
+
+  it("reads a cursor's bit depth from its bitmap, not its hotspot", () => {
+    const info = readIcoInfo(
+      iconFile(2, [
+        {
+          directory: { bitCount: 15, height: 32, width: 32 },
+          image: bitmapHeader(32, 64, 32),
+        },
+      ]),
+    );
+    assert.equal(info.bitDepth, 8);
+    assert.equal(info.bitsPerPixel, 32);
+    assert.equal(info.colorType, "RGBA");
+  });
+
+  it("reads an icon's bit depth from its bitmap when the directory has none", () => {
+    const info = readIcoInfo(
+      iconFile(1, [
+        {
+          directory: { bitCount: 0, height: 16, width: 16 },
+          image: bitmapHeader(16, 32, 4),
+        },
+      ]),
+    );
+    assert.equal(info.bitDepth, 4);
+    assert.equal(info.colorType, "Indexed");
+  });
+
+  it("reads embedded PNG icons whatever the directory bit count", () => {
+    const info = readIcoInfo(
+      iconFile(1, [
+        {
+          directory: { bitCount: 32, height: 256, width: 256 },
+          image: png(512, 512, 8, 6),
+        },
+      ]),
+    );
+    assert.equal(info.width, 512);
+    assert.equal(info.height, 512);
+  });
+
+  it("prefers the deeper icon of two the same size", () => {
+    const info = readIcoInfo(
+      iconFile(1, [
+        {
+          directory: { bitCount: 8, height: 32, width: 32 },
+          image: bitmapHeader(32, 64, 8),
+        },
+        {
+          directory: { bitCount: 32, height: 32, width: 32 },
+          image: bitmapHeader(32, 64, 32),
+        },
+      ]),
+    );
+    assert.equal(info.bitsPerPixel, 32);
+  });
+
+  function loopingGif(loopBlock, delays) {
+    const header = Buffer.alloc(13);
+    header.write("GIF89a", 0, "ascii");
+    header.writeUInt16LE(1, 6);
+    header.writeUInt16LE(1, 8);
+    return Buffer.concat([
+      header,
+      loopBlock,
+      ...delays.map((delay) => gifFrame(delay)),
+      Buffer.from([0x3b]),
+    ]);
+  }
+
+  function netscape(count) {
+    return Buffer.concat([
+      Buffer.from([0x21, 0xff, 0x0b]),
+      Buffer.from("NETSCAPE2.0", "ascii"),
+      Buffer.from([0x03, 0x01, count & 0xff, count >> 8, 0x00]),
+    ]);
+  }
+
+  it("counts GIF loops as browsers play them", () => {
+    assert.equal(
+      readGifInfo(loopingGif(netscape(1), [10, 10])).animation.loops,
+      2,
+    );
+    assert.equal(
+      readGifInfo(loopingGif(netscape(0), [10, 10])).animation.loops,
+      0,
+    );
+    assert.equal(
+      readGifInfo(loopingGif(Buffer.alloc(0), [10, 10])).animation.loops,
+      1,
+    );
+  });
+
+  it("times GIF frames of 0 or 1 centisecond at 100 ms", () => {
+    assert.equal(
+      readGifInfo(loopingGif(netscape(0), [0, 1])).animation.durationMs,
+      200,
+    );
+  });
+
+  it("names the AVIF rotation box as the orientation", () => {
+    const irot = box("irot", Buffer.from([3]));
+    assert.equal(
+      readIsobmffInfo(avif(640, 480, [irot])).orientation,
+      "Rotated 90°",
+    );
+    const imir = box("imir", Buffer.from([0]));
+    assert.equal(
+      readIsobmffInfo(avif(640, 480, [imir])).orientation,
+      "Flipped horizontally",
+    );
+    assert.equal(
+      readIsobmffInfo(avif(640, 480, [irot, imir])).orientation,
+      undefined,
+    );
+  });
+});

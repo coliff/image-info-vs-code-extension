@@ -80,7 +80,8 @@ function applyExifMetadata(info, tags) {
     return;
   }
   const orientation = orientationText(tags.Orientation);
-  if (orientation) {
+  // An AVIF or HEIC rotation box wins over the EXIF orientation.
+  if (orientation && !info.orientation) {
     info.orientation = orientation;
   }
   if (!info.dimensions) {

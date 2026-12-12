@@ -166,3 +166,28 @@ describe("panel", () => {
     assert.match(html, /data:image\/svg\+xml/u);
   });
 });
+
+describe("panel rounding", () => {
+  it("moves sizes that round to 1024 up a unit", () => {
+    assert.equal(formatBytes(1024 * 1024 - 1), "1 MB (1,048,575 bytes)");
+  });
+
+  it("never shows 60 seconds in an animation length", () => {
+    const html = renderImageInfo(
+      sample({ animation: { durationMs: 119_600, frames: 2, loops: null } }),
+    );
+    assert.match(html, /2 frames, 2 min 0 s/u);
+    const short = renderImageInfo(
+      sample({ animation: { durationMs: 999.6, frames: 2, loops: null } }),
+    );
+    assert.match(short, /2 frames, 1 s/u);
+  });
+
+  it("gives fractional SVG sizes a decimal aspect ratio", () => {
+    const html = renderImageInfo(
+      sample({ dimensions: { height: 0.3, width: 0.5 }, format: "svg" }),
+    );
+    assert.doesNotMatch(html, /1:0/u);
+    assert.match(html, /1\.67:1/u);
+  });
+});

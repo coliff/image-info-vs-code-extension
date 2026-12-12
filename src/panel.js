@@ -179,13 +179,14 @@ function formatAspectRatio(info) {
       return `${knownWidth}:${knownHeight}`;
     }
   }
-  const roundedWidth = Math.round(width);
-  const roundedHeight = Math.round(height);
-  const divisor = greatestCommonDivisor(roundedWidth, roundedHeight);
-  const reducedWidth = roundedWidth / divisor;
-  const reducedHeight = roundedHeight / divisor;
-  if (reducedWidth <= 30 && reducedHeight <= 30) {
-    return `${reducedWidth}:${reducedHeight}`;
+  // SVG sizes can be fractions, which have no whole-number ratio.
+  if (Number.isInteger(width) && Number.isInteger(height)) {
+    const divisor = greatestCommonDivisor(width, height);
+    const reducedWidth = width / divisor;
+    const reducedHeight = height / divisor;
+    if (reducedWidth <= 30 && reducedHeight <= 30) {
+      return `${reducedWidth}:${reducedHeight}`;
+    }
   }
   const shown = (ratio >= 1 ? ratio : 1 / ratio)
     .toFixed(2)
@@ -248,19 +249,19 @@ function formatAnimation(animation) {
 }
 
 function formatDuration(milliseconds) {
-  if (milliseconds < 1000) {
+  if (Math.round(milliseconds) < 1000) {
     return `${Math.round(milliseconds)} ms`;
   }
   const seconds = milliseconds / 1000;
-  if (seconds < 60) {
-    const shown = (
-      seconds >= 10 ? seconds.toFixed(0) : seconds.toFixed(1)
-    ).replace(/\.0$/u, "");
-    return `${shown} s`;
+  const shownSeconds =
+    seconds >= 10
+      ? seconds.toFixed(0)
+      : seconds.toFixed(1).replace(/\.0$/u, "");
+  if (Number(shownSeconds) < 60) {
+    return `${shownSeconds} s`;
   }
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds % 60);
-  return `${minutes} min ${rest} s`;
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)} min ${total % 60} s`;
 }
 
 function formatBitDepth(info) {
@@ -293,7 +294,8 @@ function formatBytes(bytes) {
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
+  // Values just under 1024 would round up to "1024 KB" instead of "1 MB".
+  while (Math.round(value) >= 1024 && unitIndex < units.length - 1) {
     value /= 1024;
     unitIndex += 1;
   }
