@@ -1,0 +1,131 @@
+name: Ollama Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Review pull request with Ollama
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
+          OLLAMA_HOST: ${{ vars.OLLAMA_HOST || 'https://ollama.com' }}
+          OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL || 'gpt-oss:120b' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        with:
+          script: |
+            const { OLLAMA_API_KEY, OLLAMA_HOST, OLLAMA_MODEL, PR_NUMBER } = process.env
+            if (!OLLAMA_API_KEY) {
+              core.warning("OLLAMA_API_KEY secret is not set, so the review was skipped.")
+              return
+            }
+
+            const { owner, repo } = context.repo
+            const pull_number = Number(PR_NUMBER)
+            const marker = "<!-- ollama-review -->"
+            const maxDiffChars = 120000
+
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number })
+            const { data: diff } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number,
+              mediaType: { format: "diff" },
+            })
+
+            const truncated = diff.length > maxDiffChars
+            const prompt = [
+              `Review this pull request for the ${owner}/${repo} repository, a VS Code extension.`,
+              "Focus on bugs, security issues, performance problems and clear maintainability concerns.",
+              "Skip praise, style nits and anything a linter would catch.",
+              "Reply in GitHub Markdown: a one-paragraph summary, then a list of findings with file and line, each marked Critical, High, Medium or Low.",
+              "If there is nothing worth changing, say so in one sentence.",
+              "",
+              `Title: ${pr.title}`,
+              "",
+              `Description:\n${pr.body || "(none)"}`,
+              "",
+              truncated ? `Diff (truncated to the first ${maxDiffChars} characters):` : "Diff:",
+              "```diff",
+              diff.slice(0, maxDiffChars),
+              "```",
+            ].join("\n")
+
+            const response = await fetch(`${OLLAMA_HOST.replace(/\/$/, "")}/api/chat`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${OLLAMA_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: OLLAMA_MODEL,
+                messages: [
+                  { role: "system", content: "You are a senior software engineer doing a careful code review." },
+                  { role: "user", content: prompt },
+                ],
+                stream: false,
+              }),
+              signal: AbortSignal.timeout(8 * 60 * 1000),
+            })
+            if (response.status === 429) {
+              core.warning(`Ollama usage limit reached, so the review was skipped: ${await response.text()}`)
+              return
+            }
+            if (!response.ok) {
+              core.setFailed(`Ollama returned ${response.status}: ${await response.text()}`)
+              return
+            }
+            const review = (await response.json()).message?.content?.trim()
+            if (!review) {
+              core.setFailed("Ollama returned an empty review.")
+              return
+            }
+
+            const body = [
+              marker,
+              `## Ollama review (\`${OLLAMA_MODEL}\`)`,
+              "",
+              review,
+              "",
+              `<sub>Reviewed ${pr.head.sha.slice(0, 7)}</sub>`,
+            ].join("\n")
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: pull_number,
+              per_page: 100,
+            })
+            const existing = comments.find(
+              (comment) => comment.user?.type === "Bot" && comment.body?.startsWith(marker),
+            )
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: pull_number, body })
+            }
