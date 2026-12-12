@@ -187,6 +187,9 @@ function assignParsed(info, parsed) {
   if (typeof parsed.maxFall === "number") {
     info.maxFall = parsed.maxFall;
   }
+  if (parsed.orientation) {
+    info.orientation = parsed.orientation;
+  }
   if (parsed.transfer) {
     info.transfer = parsed.transfer;
   }

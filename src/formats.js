@@ -17,6 +17,8 @@ const PNG_COLOR = {
   6: { channels: 4, name: "RGBA" },
 };
 
+const BMP_INFO_HEADER_SIZES = new Set([40, 52, 56, 108, 124]);
+
 const JPEG_SOF = new Set([
   0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
 ]);
@@ -451,18 +453,35 @@ function readIcoInfo(buffer) {
     const entry = 6 + index * 16;
     let width = buffer[entry] || 256;
     let height = buffer[entry + 1] || 256;
-    const bitCount = buffer.readUInt16LE(entry + 6);
-    let depth = bmpDepth(bitCount);
+    /*
+     * The directory's bit count is often 0 in icons, and in cursors the same
+     * bytes hold the hotspot, so the image's own header is preferred.
+     */
+    let depth = type === 1 ? bmpDepth(buffer.readUInt16LE(entry + 6)) : null;
     const imageOffset = buffer.readUInt32LE(entry + 12);
-    if (bitCount === 0 && imageOffset < buffer.length) {
-      const png = readPngInfo(buffer.subarray(imageOffset));
-      if (png) {
-        ({ height, width } = png);
-        depth = png;
-      }
+    const image =
+      imageOffset >= 6 + count * 16 && imageOffset < buffer.length
+        ? buffer.subarray(imageOffset)
+        : null;
+    const png = image ? readPngInfo(image) : null;
+    if (png) {
+      ({ height, width } = png);
+      depth = png;
+    } else if (
+      image &&
+      image.length >= 16 &&
+      BMP_INFO_HEADER_SIZES.has(image.readUInt32LE(0))
+    ) {
+      depth = bmpDepth(image.readUInt16LE(14));
     }
+    depth ??= bmpDepth(0);
     const area = width * height;
-    if (!best || area > best.area) {
+    if (
+      !best ||
+      area > best.area ||
+      (area === best.area &&
+        (depth.bitsPerPixel ?? 0) > (best.depth.bitsPerPixel ?? 0))
+    ) {
       best = { area, depth, height, width };
     }
   }
@@ -715,7 +734,8 @@ function readGifFrames(buffer) {
       offset += 1;
       offset = skipGifSubBlocks(buffer, offset);
       frames += 1;
-      durationCs += pendingDelay === 0 ? 10 : pendingDelay;
+      // Browsers play delays of 0 or 1 centisecond at 10 centiseconds.
+      durationCs += pendingDelay <= 1 ? 10 : pendingDelay;
       pendingDelay = 0;
     } else {
       break;
@@ -726,9 +746,23 @@ function readGifFrames(buffer) {
   }
   return {
     animation:
-      frames < 2 ? null : { durationMs: durationCs * 10, frames, loops },
+      frames < 2
+        ? null
+        : { durationMs: durationCs * 10, frames, loops: gifPlays(loops) },
     localDepth,
   };
+}
+
+/*
+ * The loop extension counts repeats after the first play, and browsers play a
+ * GIF without one once, so both are turned into the total number of plays.
+ * Zero still means forever.
+ */
+function gifPlays(loops) {
+  if (loops === null) {
+    return 1;
+  }
+  return loops === 0 ? 0 : loops + 1;
 }
 
 function skipGifSubBlocks(buffer, offset) {

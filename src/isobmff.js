@@ -26,6 +26,19 @@ const TRANSFER_CHARACTERISTICS = {
   18: "HLG",
 };
 
+// The irot box turns the image anticlockwise; EXIF names count clockwise turns.
+const ROTATION_BY_ANGLE = {
+  0: null,
+  1: "Rotated 270°",
+  2: "Rotated 180°",
+  3: "Rotated 90°",
+};
+
+const MIRROR_BY_AXIS = {
+  0: "Flipped horizontally",
+  1: "Flipped vertically",
+};
+
 const ISO_CONTAINERS = new Set([
   "dinf",
   "edts",
@@ -48,6 +61,8 @@ const ISO_CONTAINERS = new Set([
 function readIsobmffInfo(buffer) {
   const layout = readItemLayout(buffer);
   const found = {
+    angle: null,
+    axis: null,
     bitDepth: null,
     bitsPerPixel: null,
     colorType: null,
@@ -76,6 +91,10 @@ function readIsobmffInfo(buffer) {
     if (typeof found[key] === "number") {
       parsed[key] = found[key];
     }
+  }
+  const orientation = transformOrientation(found);
+  if (orientation) {
+    parsed.orientation = orientation;
   }
   return parsed;
 }
@@ -177,6 +196,10 @@ function applyProperty(buffer, property, found) {
     readPixelInformation(buffer, start, end, found);
   } else if (type === "colr") {
     readColorInformation(buffer, start, end, found);
+  } else if (type === "irot" && end - start >= 1) {
+    found.angle = buffer[start] & 0x03;
+  } else if (type === "imir" && end - start >= 1) {
+    found.axis = buffer[start] & 0x01;
   } else if (type === "clli" && end - start >= 4) {
     found.maxCll = buffer.readUInt16BE(start);
     found.maxFall = buffer.readUInt16BE(start + 2);
@@ -243,6 +266,20 @@ function readColorInformation(buffer, start, end, found) {
   if (colourType === "rICC" || colourType === "prof") {
     found.colorProfile = iccDescription(buffer.subarray(start + 4, end));
   }
+}
+
+/*
+ * A rotation and a mirror together depend on the order they are applied in,
+ * so only a lone rotation or mirror is named.
+ */
+function transformOrientation({ angle, axis }) {
+  if (angle !== null && axis === null) {
+    return ROTATION_BY_ANGLE[angle];
+  }
+  if (axis !== null && (angle === null || angle === 0)) {
+    return MIRROR_BY_AXIS[axis];
+  }
+  return null;
 }
 
 function colorCodeName(code, names) {
