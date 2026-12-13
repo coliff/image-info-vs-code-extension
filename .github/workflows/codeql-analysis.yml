@@ -3,8 +3,20 @@ name: "CodeQL"
 on:
   push:
     branches: ["main"]
+    paths-ignore:
+      - "**.md"
+      - ".vscode/**"
+      - "l10n/**"
+      - "media/**"
+      - "test-images/**"
   pull_request:
     branches: ["main"]
+    paths-ignore:
+      - "**.md"
+      - ".vscode/**"
+      - "l10n/**"
+      - "media/**"
+      - "test-images/**"
   workflow_dispatch:
 
 permissions:
@@ -36,7 +48,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -46,6 +58,6 @@ jobs:
               - test/*
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:${{matrix.language}}"
