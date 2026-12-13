@@ -1,8 +1,6 @@
 ---
 name: Delete Bugbot usage limit comments
 
-# Cursor Bugbot posts a "Bugbot couldn't run - usage limit reached" comment when the
-# plan's limit is hit. It's noise, so delete it as soon as it's posted.
 on:
   issue_comment:
     types: [created]
@@ -13,7 +11,6 @@ permissions: {}
 
 jobs:
   delete:
-    # The apostrophe may be straight or curly, so match on the text either side of it.
     if: >-
       github.event.comment.user.login == 'cursor[bot]' &&
       contains(github.event.comment.body, 'Bugbot couldn') &&
