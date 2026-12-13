@@ -1,0 +1,56 @@
+name: Claude Review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run Claude pull request review
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --max-turns 25
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*)"
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number || inputs.pr_number }} in ${{ github.repository }}, a VS Code extension.
+
+            Use `gh pr view` and `gh pr diff` to read the pull request. Follow the rules in AGENTS.md and .github/AGENTS.md. Look for bugs, security problems, performance problems and broken repository rules, and classify each finding as CRITICAL, HIGH, MEDIUM or LOW. Skip style nits that Prettier or ESLint already cover.
+
+            Post each finding as an inline comment on the changed line with `mcp__github_inline_comment__create_inline_comment`, starting with `[SEVERITY]` and adding a ```suggestion block when you have a code change.
+
+            Then submit one review with `gh pr review` and a short summary body. Use `--approve` only when you found no CRITICAL or HIGH severity issues. Otherwise use `--comment`. Never use `--request-changes`.
