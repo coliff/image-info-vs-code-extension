@@ -1,4 +1,4 @@
-name: Claude Review
+name: PR Reveiw (Claude Review)
 
 on:
   pull_request:
