@@ -1,8 +1,8 @@
-name: PR Reveiw (Claude Review)
+name: PR Review (Claude Review)
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, synchronize]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -45,12 +45,14 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |
             --max-turns 25
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*)"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review:*),Glob,Grep,Read"
           prompt: |
             Review pull request #${{ github.event.pull_request.number || inputs.pr_number }} in ${{ github.repository }}, a VS Code extension.
 
-            Use `gh pr view` and `gh pr diff` to read the pull request. Follow the rules in AGENTS.md and .github/AGENTS.md. Look for bugs, security problems, performance problems and broken repository rules, and classify each finding as CRITICAL, HIGH, MEDIUM or LOW. Skip style nits that Prettier or ESLint already cover.
+            Use `gh pr view` and `gh pr diff` to read the pull request, and read the changed files and the files they use when you need more context. Follow the rules in AGENTS.md and .github/AGENTS.md. Skip generated lockfiles such as package-lock.json.
 
-            Post each finding as an inline comment on the changed line with `mcp__github_inline_comment__create_inline_comment`, starting with `[SEVERITY]` and adding a ```suggestion block when you have a code change.
+            Look for bugs, security problems, performance problems and broken repository rules, and classify each finding as CRITICAL (security hole, broken feature), HIGH (wrong behaviour, resource leak, broken repository rule), MEDIUM or LOW. Skip style nits that Prettier or ESLint already cover, and never write comments that only ask the author to check, verify or ensure something.
+
+            Post each finding as an inline comment on a changed line with `mcp__github_inline_comment__create_inline_comment`, starting with `[SEVERITY]` and adding a ```suggestion block when you have a code change. Mention a repeated issue once and list its other locations.
 
             Then submit one review with `gh pr review` and a short summary body. Use `--approve` only when you found no CRITICAL or HIGH severity issues. Otherwise use `--comment`. Never use `--request-changes`.

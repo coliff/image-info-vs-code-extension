@@ -1,4 +1,4 @@
-name: Gemini Review
+name: PR Review (Gemini Review)
 
 on:
   pull_request:
@@ -36,18 +36,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Prepare prompt context
-        run: |
-          mkdir -p .gemini
-          jq -n \
-            --arg repo "$REPOSITORY" \
-            --arg pr "$PULL_REQUEST_NUMBER" \
-            '{repository: $repo, pull_request_number: $pr, additional_context: ""}' > .gemini/context.json
-        env:
-          REPOSITORY: ${{ github.repository }}
-          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
-
       - name: Run Gemini pull request review
+        id: gemini
         continue-on-error: true
         uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
         env:
@@ -88,17 +78,23 @@ jobs:
                 "core": []
               }
             }
-          extensions: |
-            [
-              "https://github.com/gemini-cli-extensions/code-review"
-            ]
           prompt: |-
-            Review pull request #${{ github.event.pull_request.number || inputs.pr_number }} in ${{ github.repository }}.
+            Review pull request #${{ github.event.pull_request.number || inputs.pr_number }} in ${{ github.repository }}, a VS Code extension.
 
-            Use `pull_request_read` to get the pull request's title, body and diff. Activate the `code-review-commons` skill and follow its persona, objective, instructions and constraints.
+            Use `pull_request_read` to get the pull request's title, body and diff. Skip generated lockfiles such as package-lock.json.
+
+            Work out the intent of the change, then look for bugs, security problems, performance problems and clear maintainability problems. Trace the logic of application code for edge cases and error handling, and only check tests for major errors. Classify each finding as CRITICAL (security hole, broken feature), HIGH (wrong behaviour, resource leak, major maintainability problem), MEDIUM (missing validation, needless complexity) or LOW (constants, docs typos, tests).
+
+            Only comment on lines that start with `+` or `-` in the diff, and only when there is a real bug, issue or clear improvement. Never write comments that only ask the author to check, verify or ensure something, explain what the code does, or point out style that Prettier or ESLint covers. Mention a repeated issue once and list its other locations.
 
             Create a pending review, add each finding with `add_comment_to_pending_review` as `[SEVERITY] comment`, with a ```suggestion block when you have a code change, and on the correct LEFT or RIGHT line numbers of the diff.
 
             Submit the pending review with a summary that uses these headings: `## 📋 Review Summary` (2 or 3 sentences) and `## 🔍 General Feedback` (a short bulleted list).
 
             Submit it with event "APPROVE" only when you found no CRITICAL or HIGH severity issues. Otherwise submit it with event "COMMENT". Never use "REQUEST_CHANGES".
+
+      - name: Report a skipped review
+        if: steps.gemini.outcome == 'failure'
+        run: |
+          echo "::warning title=Gemini review skipped::Gemini did not finish the review. The usual cause is the Gemini API daily quota; see the Run Gemini pull request review step log."
+          echo "Gemini did not finish the review of this pull request. Check the step log for a quota (429) error, then rerun this workflow with workflow_dispatch." >> "$GITHUB_STEP_SUMMARY"
