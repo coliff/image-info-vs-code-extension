@@ -1,4 +1,4 @@
-name: Ollama Review
+name: PR Review (Ollama Review)
 
 on:
   pull_request:
@@ -58,7 +58,29 @@ jobs:
               mediaType: { format: "diff" },
             })
 
-            const truncated = diff.length > maxDiffChars
+            const skippedFiles = /^diff --git a\/(\S*\/)?(package-lock\.json|[^\s]+\.(gif|ico|jpe?g|png|webp))\s/
+            const reviewDiff = diff
+              .split(/(?=^diff --git )/m)
+              .filter((section) => !skippedFiles.test(section))
+              .join("")
+            if (!reviewDiff.trim()) {
+              core.info("The pull request only changes lockfiles or images, so the review was skipped.")
+              return
+            }
+
+            const readRules = async (path) => {
+              try {
+                const { data } = await github.rest.repos.getContent({ owner, repo, path, ref: pr.base.sha })
+                return Buffer.from(data.content, "base64").toString("utf8")
+              } catch {
+                return ""
+              }
+            }
+            const rules = (await Promise.all(["AGENTS.md", ".github/AGENTS.md"].map(readRules)))
+              .filter(Boolean)
+              .join("\n\n")
+
+            const truncated = reviewDiff.length > maxDiffChars
             const prompt = [
               `Review this pull request for the ${owner}/${repo} repository, a VS Code extension.`,
               "Focus on bugs, security issues, performance problems and clear maintainability concerns.",
@@ -66,13 +88,15 @@ jobs:
               "Reply in GitHub Markdown: a one-paragraph summary, then a list of findings with file and line, each marked Critical, High, Medium or Low.",
               "If there is nothing worth changing, say so in one sentence.",
               "",
+              rules ? `Repository rules:\n${rules}` : "",
+              "",
               `Title: ${pr.title}`,
               "",
               `Description:\n${pr.body || "(none)"}`,
               "",
               truncated ? `Diff (truncated to the first ${maxDiffChars} characters):` : "Diff:",
               "```diff",
-              diff.slice(0, maxDiffChars),
+              reviewDiff.slice(0, maxDiffChars),
               "```",
             ].join("\n")
 
