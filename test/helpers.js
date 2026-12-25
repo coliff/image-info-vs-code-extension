@@ -160,32 +160,42 @@ function jpeg() {
   ]);
 }
 
-function tiff(width, height) {
-  const samples = Buffer.alloc(6);
-  samples.writeUInt16LE(8, 0);
-  samples.writeUInt16LE(8, 2);
-  samples.writeUInt16LE(8, 4);
-  const entryCount = 3;
+function tiff(width, height, { photometric, samples = [8, 8, 8] } = {}) {
+  const entries = [
+    [0x0100, 3, 1, width],
+    [0x0101, 3, 1, height],
+  ];
+  if (samples.length > 0) {
+    entries.push([0x0102, 3, samples.length, 0]);
+  }
+  if (photometric !== undefined) {
+    entries.push([0x0106, 3, 1, photometric]);
+  }
   const ifdStart = 8;
-  const samplesOffset = ifdStart + 2 + entryCount * 12 + 4;
-  const file = Buffer.alloc(samplesOffset + samples.length);
+  const samplesOffset = ifdStart + 2 + entries.length * 12 + 4;
+  const file = Buffer.alloc(samplesOffset + samples.length * 2);
   file.writeUInt16LE(0x4949, 0);
   file.writeUInt16LE(42, 2);
   file.writeUInt32LE(ifdStart, 4);
-  file.writeUInt16LE(entryCount, ifdStart);
-
-  function entry(index, tag, type, count, value) {
+  file.writeUInt16LE(entries.length, ifdStart);
+  for (const [index, [tag, type, count, value]] of entries.entries()) {
     const offset = ifdStart + 2 + index * 12;
     file.writeUInt16LE(tag, offset);
     file.writeUInt16LE(type, offset + 2);
     file.writeUInt32LE(count, offset + 4);
-    file.writeUInt32LE(value, offset + 8);
+    if (tag === 0x0102 && count > 2) {
+      file.writeUInt32LE(samplesOffset, offset + 8);
+    } else if (tag === 0x0102) {
+      samples.forEach((sample, sampleIndex) => {
+        file.writeUInt16LE(sample, offset + 8 + sampleIndex * 2);
+      });
+    } else {
+      file.writeUInt16LE(value, offset + 8);
+    }
   }
-
-  entry(0, 0x0100, 3, 1, width);
-  entry(1, 0x0101, 3, 1, height);
-  entry(2, 0x0102, 3, 3, samplesOffset);
-  samples.copy(file, samplesOffset);
+  for (const [index, sample] of samples.entries()) {
+    file.writeUInt16LE(sample, samplesOffset + index * 2);
+  }
   return file;
 }
 

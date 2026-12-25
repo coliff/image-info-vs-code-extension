@@ -91,14 +91,23 @@ function applyExifMetadata(info, tags) {
       info.dimensions = { height, width };
     }
   }
-  if (
-    info.bitDepth !== null ||
-    tags.BitsPerSample === undefined ||
-    tags.BitsPerSample === null
-  ) {
+  if (info.bitDepth !== null) {
     return;
   }
-  const numeric = (listValues(tags.BitsPerSample) ?? [tags.BitsPerSample])
+  const photometric = numberValue(tags.PhotometricInterpretation);
+  let bitsPerSample = tags.BitsPerSample;
+  // A black-and-white TIFF can leave out BitsPerSample, which then means 1.
+  if (
+    (bitsPerSample === undefined || bitsPerSample === null) &&
+    info.format === "tiff" &&
+    (photometric === 0 || photometric === 1)
+  ) {
+    bitsPerSample = 1;
+  }
+  if (bitsPerSample === undefined || bitsPerSample === null) {
+    return;
+  }
+  const numeric = (listValues(bitsPerSample) ?? [bitsPerSample])
     .map((sample) => numberValue(sample))
     .filter((sample) => sample !== null);
   if (numeric.length === 0) {
@@ -107,8 +116,41 @@ function applyExifMetadata(info, tags) {
   info.bitDepth = numeric[0];
   info.bitsPerPixel = numeric.reduce((sum, sample) => sum + sample, 0);
   if (!info.colorType) {
-    info.colorType = colorTypeFromChannels(numeric.length);
+    /*
+     * A TIFF that names its photometric interpretation is never guessed from
+     * the sample count, which would call Lab or YCbCr samples RGB.
+     */
+    info.colorType =
+      info.format === "tiff" && photometric !== null
+        ? tiffColorType(photometric, numeric.length)
+        : colorTypeFromChannels(numeric.length);
   }
+}
+
+/*
+ * TIFF says what its samples hold in PhotometricInterpretation, so four
+ * samples can be CMYK rather than RGB with alpha.
+ */
+function tiffColorType(photometric, channels) {
+  if (photometric === 0 || photometric === 1) {
+    return channels === 2 ? "Grayscale + alpha" : "Grayscale";
+  }
+  if (photometric === 2) {
+    return channels >= 4 ? "RGBA" : "RGB";
+  }
+  if (photometric === 3) {
+    return "Indexed";
+  }
+  if (photometric === 5) {
+    return "CMYK";
+  }
+  if (photometric === 6) {
+    return "YCbCr";
+  }
+  if (photometric === 8 || photometric === 9 || photometric === 10) {
+    return "Lab";
+  }
+  return null;
 }
 
 function exifRecord(tags) {

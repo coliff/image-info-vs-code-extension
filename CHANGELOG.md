@@ -7,6 +7,13 @@
 - Show how many times a GIF plays the way browsers play it, and time very short
   GIF frames as browsers do.
 - Show the orientation of AVIF and HEIC images rotated or mirrored without EXIF.
+- Time very short animated WebP and PNG frames as browsers do.
+- Show CMYK, Lab, YCbCr, indexed and black-and-white TIFFs with the right color type and
+  bit depth.
+- Size SVGs that set only a width or a height, or use units like pt, mm or in,
+  the way browsers do.
+- Name JPEG chroma subsampling for files that write it with larger factors.
+- Stop warning that a large file was cut short when it shrank while being read.
 - Stop showing durations like "1 min 60 s", sizes like "1,024 KB", and aspect
   ratios like "1:0" for tiny SVGs.
 

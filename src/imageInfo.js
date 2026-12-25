@@ -218,7 +218,11 @@ async function readImageBytes(filePath, size) {
       buffer.subarray(head.length),
     );
     const total = head.length + rest.length;
-    return { buffer: buffer.subarray(0, total), truncated: total < size };
+    // A file that shrank after it was checked ends early without being cut.
+    return {
+      buffer: buffer.subarray(0, total),
+      truncated: total === length && length < size,
+    };
   } finally {
     await handle.close();
   }
