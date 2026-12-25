@@ -371,7 +371,7 @@ function pngChunk(type, data) {
   return chunk;
 }
 
-function animatedPng(profile) {
+function animatedPng(profile, delay = [1, 2]) {
   const signature = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
   ]);
@@ -385,8 +385,8 @@ function animatedPng(profile) {
   const frame = Buffer.alloc(26);
   frame.writeUInt32BE(2, 4);
   frame.writeUInt32BE(2, 8);
-  frame.writeUInt16BE(1, 20);
-  frame.writeUInt16BE(2, 22);
+  frame.writeUInt16BE(delay[0], 20);
+  frame.writeUInt16BE(delay[1], 22);
   const second = Buffer.from(frame);
   second.writeUInt32BE(1, 0);
   const keyword = Buffer.from("sRGB\0\0", "ascii");
@@ -447,21 +447,21 @@ function webpChunk(type, data) {
   return chunk;
 }
 
-function animatedWebp() {
+function animatedWebp(durations = [100, 150]) {
   const extended = Buffer.alloc(10);
   extended[0] = 0x02;
   extended[4] = 1;
   extended[7] = 1;
   const animation = Buffer.alloc(6);
-  const first = Buffer.alloc(16);
-  first[12] = 100;
-  const second = Buffer.alloc(16);
-  second[12] = 150;
+  const frames = durations.map((duration) => {
+    const frame = Buffer.alloc(16);
+    frame[12] = duration;
+    return webpChunk("ANMF", frame);
+  });
   const chunks = Buffer.concat([
     webpChunk("VP8X", extended),
     webpChunk("ANIM", animation),
-    webpChunk("ANMF", first),
-    webpChunk("ANMF", second),
+    ...frames,
   ]);
   const file = Buffer.alloc(12 + chunks.length);
   file.write("RIFF", 0, "ascii");
@@ -641,5 +641,83 @@ describe("icons, cursors and GIF loops", () => {
       readIsobmffInfo(avif(640, 480, [irot, imir])).orientation,
       undefined,
     );
+  });
+});
+
+describe("animation timing, SVG sizes and JPEG subsampling", () => {
+  it("times WebP and APNG frames of 10 ms or less at 100 ms", () => {
+    assert.equal(
+      readWebpInfo(animatedWebp([0, 10, 11])).animation.durationMs,
+      211,
+    );
+    assert.equal(
+      readPngInfo(animatedPng(iccProfile("sRGB"), [1, 200])).animation
+        .durationMs,
+      200,
+    );
+    assert.equal(
+      readPngInfo(animatedPng(iccProfile("sRGB"), [0, 0])).animation.durationMs,
+      200,
+    );
+  });
+
+  it("sizes an SVG with one length from its viewBox ratio", () => {
+    const width = readSvgInfo(svg('<svg width="200" viewBox="0 0 100 50">'));
+    assert.equal(width.width, 200);
+    assert.equal(width.height, 100);
+    assert.equal(width.dimensionNote, null);
+    const height = readSvgInfo(svg('<svg height="30" viewBox="0 0 40 15">'));
+    assert.equal(height.width, 80);
+    assert.equal(height.height, 30);
+  });
+
+  it("converts absolute SVG units to pixels", () => {
+    const info = readSvgInfo(svg('<svg width="1in" height="72pt">'));
+    assert.equal(info.width, 96);
+    assert.equal(info.height, 96);
+    const metric = readSvgInfo(svg('<svg width="2.54cm" height="1e1mm">'));
+    assert.equal(metric.width, 96);
+    assert.ok(Math.abs(metric.height - 37.795) < 0.001);
+    assert.equal(
+      readSvgInfo(svg('<svg width="2em" height="2em" viewBox="0 0 8 4">'))
+        .dimensionNote,
+      "from viewBox",
+    );
+  });
+
+  it("ignores an SVG viewBox with no area", () => {
+    assert.equal(readSvgInfo(svg('<svg viewBox="0 0 0 10">')), null);
+    assert.equal(readSvgInfo(svg('<svg width="5" viewBox="0 0 -4 2">')), null);
+  });
+
+  it("names JPEG subsampling written with larger factors", () => {
+    const frame = (factors) =>
+      Buffer.concat([
+        Buffer.from([0xff, 0xd8]),
+        jpegSegment(
+          0xc0,
+          Buffer.from([
+            0x08,
+            0x00,
+            0x02,
+            0x00,
+            0x03,
+            0x03,
+            0x01,
+            factors[0],
+            0x00,
+            0x02,
+            factors[1],
+            0x00,
+            0x03,
+            factors[2],
+            0x00,
+          ]),
+        ),
+      ]);
+    assert.equal(readJpegInfo(frame([0x22, 0x22, 0x22])).chroma, "4:4:4");
+    assert.equal(readJpegInfo(frame([0x42, 0x22, 0x22])).chroma, "4:2:2");
+    assert.equal(readJpegInfo(frame([0x22, 0x11, 0x11])).chroma, "4:2:0");
+    assert.equal(readJpegInfo(frame([0x22, 0x21, 0x11])).chroma, undefined);
   });
 });

@@ -17,6 +17,20 @@ const PNG_COLOR = {
   6: { channels: 4, name: "RGBA" },
 };
 
+/*
+ * CSS pixels per unit for the absolute SVG lengths. Relative ones, such as em
+ * and %, have no size outside a page.
+ */
+const SVG_UNITS = {
+  "": 1,
+  cm: 96 / 2.54,
+  in: 96,
+  mm: 96 / 25.4,
+  pc: 16,
+  pt: 4 / 3,
+  px: 1,
+};
+
 const BMP_INFO_HEADER_SIZES = new Set([40, 52, 56, 108, 124]);
 
 const JPEG_SOF = new Set([
@@ -401,9 +415,11 @@ function readWebpInfo(buffer) {
       loops = buffer.readUInt16LE(dataStart + 4);
     } else if (type === "ANMF" && size >= 16) {
       frameDurations.push(
-        buffer[dataStart + 12] |
-          (buffer[dataStart + 13] << 8) |
-          (buffer[dataStart + 14] << 16),
+        browserFrameMs(
+          buffer[dataStart + 12] |
+            (buffer[dataStart + 13] << 8) |
+            (buffer[dataStart + 14] << 16),
+        ),
       );
     } else if (type === "ICCP") {
       colorProfile = iccDescription(
@@ -506,34 +522,49 @@ function readSvgInfo(buffer) {
   }
   const width = svgLength(svgAttribute(tag.groups.attributes, "width"));
   const height = svgLength(svgAttribute(tag.groups.attributes, "height"));
+  const size = (sizeWidth, sizeHeight, dimensionNote = null) => ({
+    bitDepth: null,
+    bitsPerPixel: null,
+    colorType: null,
+    dimensionNote,
+    height: sizeHeight,
+    width: sizeWidth,
+  });
   if (width !== null && height !== null) {
-    return {
-      bitDepth: null,
-      bitsPerPixel: null,
-      colorType: null,
-      dimensionNote: null,
-      height,
-      width,
-    };
+    return size(width, height);
   }
-  const viewBox = svgAttribute(tag.groups.attributes, "viewBox");
-  if (viewBox) {
-    const parts = viewBox
-      .trim()
-      .split(/[\s,]+/u)
-      .map((part) => Number(part));
-    if (parts.length === 4 && parts.every((part) => Number.isFinite(part))) {
-      return {
-        bitDepth: null,
-        bitsPerPixel: null,
-        colorType: null,
-        dimensionNote: "from viewBox",
-        height: parts[3],
-        width: parts[2],
-      };
-    }
+  const viewBox = svgViewBox(svgAttribute(tag.groups.attributes, "viewBox"));
+  if (!viewBox) {
+    return null;
   }
-  return null;
+  // With only one length set, browsers size the other from the viewBox ratio.
+  if (width !== null) {
+    return size(width, (width * viewBox.height) / viewBox.width);
+  }
+  if (height !== null) {
+    return size((height * viewBox.width) / viewBox.height, height);
+  }
+  return size(viewBox.width, viewBox.height, "from viewBox");
+}
+
+function svgViewBox(value) {
+  if (!value) {
+    return null;
+  }
+  const parts = value
+    .trim()
+    .split(/[\s,]+/u)
+    .map((part) => Number(part));
+  // A viewBox with a zero or negative size is an error, and is ignored.
+  if (
+    parts.length !== 4 ||
+    !parts.every((part) => Number.isFinite(part)) ||
+    parts[2] <= 0 ||
+    parts[3] <= 0
+  ) {
+    return null;
+  }
+  return { height: parts[3], width: parts[2] };
 }
 
 function svgAttribute(source, name) {
@@ -555,11 +586,14 @@ function svgLength(value) {
   }
   const match = value
     .trim()
-    .match(/^(?<length>[+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:px)?$/iu);
-  if (!match) {
+    .match(
+      /^(?<length>[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(?<unit>[a-z]*)$/iu,
+    );
+  const scale = match ? SVG_UNITS[match.groups.unit.toLowerCase()] : undefined;
+  if (scale === undefined) {
     return null;
   }
-  const number = Number(match.groups.length);
+  const number = Number(match.groups.length) * scale;
   if (!Number.isFinite(number) || number < 0) {
     return null;
   }
@@ -587,7 +621,7 @@ function readPngExtras(buffer) {
     } else if (type === "fcTL" && data.length >= 26) {
       const numerator = data.readUInt16BE(20);
       const denominator = data.readUInt16BE(22) || 100;
-      durationMs += (numerator / denominator) * 1000;
+      durationMs += browserFrameMs((numerator / denominator) * 1000);
       sawFrameTiming = true;
     } else if (type === "iCCP") {
       colorProfile = readPngProfile(data);
@@ -633,13 +667,27 @@ function jpegChroma(buffer, offset, components, available) {
     sampling.push({ horizontal: factors >> 4, vertical: factors & 0x0f });
   }
   const [luma, blueDifference, redDifference] = sampling;
-  const key = `${luma.horizontal}x${luma.vertical},${blueDifference.horizontal}x${blueDifference.vertical},${redDifference.horizontal}x${redDifference.vertical}`;
+  /*
+   * Only the luma factors relative to the chroma factors matter, so 2x2 for
+   * every component is 4:4:4, the same as 1x1.
+   */
+  if (
+    blueDifference.horizontal !== redDifference.horizontal ||
+    blueDifference.vertical !== redDifference.vertical ||
+    blueDifference.horizontal === 0 ||
+    blueDifference.vertical === 0 ||
+    luma.horizontal % blueDifference.horizontal !== 0 ||
+    luma.vertical % blueDifference.vertical !== 0
+  ) {
+    return null;
+  }
+  const key = `${luma.horizontal / blueDifference.horizontal}x${luma.vertical / blueDifference.vertical}`;
   const known = {
-    "1x1,1x1,1x1": "4:4:4",
-    "1x2,1x1,1x1": "4:4:0",
-    "2x1,1x1,1x1": "4:2:2",
-    "2x2,1x1,1x1": "4:2:0",
-    "4x1,1x1,1x1": "4:1:1",
+    "1x1": "4:4:4",
+    "1x2": "4:4:0",
+    "2x1": "4:2:2",
+    "2x2": "4:2:0",
+    "4x1": "4:1:1",
   };
   return known[key] ?? null;
 }
@@ -734,8 +782,7 @@ function readGifFrames(buffer) {
       offset += 1;
       offset = skipGifSubBlocks(buffer, offset);
       frames += 1;
-      // Browsers play delays of 0 or 1 centisecond at 10 centiseconds.
-      durationCs += pendingDelay <= 1 ? 10 : pendingDelay;
+      durationCs += browserFrameMs(pendingDelay * 10) / 10;
       pendingDelay = 0;
     } else {
       break;
@@ -751,6 +798,14 @@ function readGifFrames(buffer) {
         : { durationMs: durationCs * 10, frames, loops: gifPlays(loops) },
     localDepth,
   };
+}
+
+/*
+ * Chromium plays any animation frame of 10 ms or less, in every format, for
+ * 100 ms, so the total duration counts those frames the same way.
+ */
+function browserFrameMs(milliseconds) {
+  return milliseconds <= 10 ? 100 : milliseconds;
 }
 
 /*

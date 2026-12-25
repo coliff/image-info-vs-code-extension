@@ -82,6 +82,31 @@ describe("getImageInfo", () => {
     });
   });
 
+  it("reads the TIFF color type from its photometric interpretation", async () => {
+    const cases = [
+      [{ photometric: 5, samples: [8, 8, 8, 8] }, "CMYK", 8, 32],
+      [{ photometric: 2, samples: [8, 8, 8, 8] }, "RGBA", 8, 32],
+      [{ photometric: 1, samples: [16] }, "Grayscale", 16, 16],
+      [{ photometric: 1, samples: [8, 8] }, "Grayscale + alpha", 8, 16],
+      [{ photometric: 3, samples: [8] }, "Indexed", 8, 8],
+      [{ photometric: 0, samples: [] }, "Grayscale", 1, 1],
+      [{ photometric: 6, samples: [8, 8, 8] }, "YCbCr", 8, 24],
+      [{ photometric: 8, samples: [8, 8, 8] }, "Lab", 8, 24],
+      [{ photometric: 32803, samples: [16] }, null, 16, 16],
+      [{ samples: [8, 8, 8] }, "RGB", 8, 24],
+    ];
+    for (const [options, colorType, bitDepth, bitsPerPixel] of cases) {
+      // Each file is checked in turn so a failure names its case.
+      // eslint-disable-next-line no-await-in-loop
+      await withTempFile("scan.tif", tiff(4, 2, options), async (filePath) => {
+        const info = await getImageInfo(filePath);
+        assert.equal(info.colorType, colorType);
+        assert.equal(info.bitDepth, bitDepth);
+        assert.equal(info.bitsPerPixel, bitsPerPixel);
+      });
+    }
+  });
+
   it("includes the gzipped size of an SVG", async () => {
     const contents = svg(
       '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="7"></svg>\n',
