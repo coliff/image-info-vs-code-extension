@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.7
+## 1.0.6
 
 - Show the correct bit depth for cursors (.cur) and for icons that only record
   it in the image itself, and the real size of large PNG icons.
@@ -16,9 +16,6 @@
 - Stop warning that a large file was cut short when it shrank while being read.
 - Stop showing durations like "1 min 60 s", sizes like "1,024 KB", and aspect
   ratios like "1:0" for tiny SVGs.
-
-## 1.0.6
-
 - Show image info instantly when switching back to a recently viewed image,
   instead of reading the file again. Changed files are still read fresh.
 
