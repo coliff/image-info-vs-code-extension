@@ -21,6 +21,8 @@ updates:
     cooldown:
       default-days: 7
     versioning-strategy: increase
+    ignore:
+      - dependency-name: "@types/vscode"
     groups:
       npm:
         patterns:
